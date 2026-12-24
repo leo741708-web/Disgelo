@@ -141,14 +141,15 @@ enum Telefono {
     /// Prova a turno tutte le porte SSH raggiungibili (22 e 44) con un secondo giro:
     /// una porta può rispondere senza essere SSH, e subito dopo il jailbreak il server
     /// SSH può metterci un attimo a mandare il banner (banner exchange).
-    static func salvaAttivazione(udid: String, password: String, dove: URL) throws {
+    static func salvaAttivazione(udid: String, password: String, dove: URL, log: @Sendable (String) -> Void = { _ in }) throws {
+        for p in [UInt16(22), 44] { log(sondaBanner(udid, porta: p)) }   // diagnostica: cosa risponde ogni porta
         let porte = [UInt16(22), 44].filter { p in collega(udid, porta: p).map { close($0); return true } ?? false }
         let nessunSSH = Guasto(msg: "Sull'iPhone non risponde nessun SSH. Controlla che il jailbreak sia attivo e che OpenSSH sia installato, poi sblocca l'iPhone e riprova.")
         guard !porte.isEmpty else { throw nessunSSH }
         var ultimo: Error = nessunSSH
         for tentativo in 1...2 {
             for porta in porte {
-                do { try raccogli(udid: udid, porta: porta, password: password, dove: dove); return }
+                do { try raccogli(udid: udid, porta: porta, password: password, dove: dove, log: log); return }
                 catch let e as Guasto where !e.ritenta { throw e }   // password sbagliata o dati mancanti: inutile insistere
                 catch { ultimo = error }
             }
@@ -157,8 +158,20 @@ enum Telefono {
         throw ultimo
     }
 
+    /// Diagnostica: apre la porta via cavo e legge i primi byte (il banner SSH), con un breve timeout.
+    static func sondaBanner(_ udid: String, porta: UInt16) -> String {
+        guard let f = collega(udid, porta: porta) else { return "SSH porta \(porta): chiusa (nessun servizio)" }
+        defer { close(f) }
+        var tv = timeval(tv_sec: 6, tv_usec: 0)
+        setsockopt(f, SOL_SOCKET, SO_RCVTIMEO, &tv, socklen_t(MemoryLayout<timeval>.size))
+        var b = [UInt8](repeating: 0, count: 64); let n = read(f, &b, b.count)
+        if n <= 0 { return "SSH porta \(porta): aperta ma nessun banner in 6s (n=\(n), errno=\(errno))" }
+        let s = String(decoding: b[0..<n], as: UTF8.self).replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ")
+        return "SSH porta \(porta): primi \(n) byte: \(s.prefix(48))"
+    }
+
     /// Un singolo tentativo di raccolta su una porta SSH. Gli errori di connessione sono `ritenta`.
-    private static func raccogli(udid: String, porta: UInt16, password: String, dove: URL) throws {
+    private static func raccogli(udid: String, porta: UInt16, password: String, dove: URL, log: @Sendable (String) -> Void = { _ in }) throws {
         guard let t = Tunnel(udid, porta) else { throw Guasto(msg: "Connessione all'iPhone non riuscita.", ritenta: true) }
         let fm = FileManager.default, tmp = fm.temporaryDirectory.appendingPathComponent("disgelo-" + UUID().uuidString)
         try fm.createDirectory(at: tmp, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -173,7 +186,7 @@ enum Telefono {
             let p = Process(), err = tmp.appendingPathComponent("errori")
             fm.createFile(atPath: err.path, contents: nil)
             p.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
-            p.arguments = ["-F", "/dev/null", "-T", "-p", "\(t.porta)"] + ["UserKnownHostsFile=/dev/null", "StrictHostKeyChecking=no", "LogLevel=ERROR", "ConnectTimeout=20", "ServerAliveInterval=5",
+            p.arguments = ["-F", "/dev/null", "-v", "-T", "-p", "\(t.porta)"] + ["UserKnownHostsFile=/dev/null", "StrictHostKeyChecking=no", "LogLevel=VERBOSE", "ConnectTimeout=20", "ServerAliveInterval=5",
                 "NumberOfPasswordPrompts=1", "PubkeyAuthentication=no", "PreferredAuthentications=password,keyboard-interactive", "HostKeyAlgorithms=+ssh-rsa",
                 "KexAlgorithms=+diffie-hellman-group14-sha1,diffie-hellman-group1-sha1", "Ciphers=+aes128-cbc,3des-cbc,aes256-cbc", "MACs=+hmac-sha1"].flatMap { ["-o", $0] }
                 + ["root@127.0.0.1", "for f in \(f.percorsi.joined(separator: " ")); do if [ -f \"$f\" ]; then cat \"$f\"; exit 0; fi; done; exit 3"]
@@ -188,7 +201,10 @@ enum Telefono {
             let testo = (try? String(contentsOf: err, encoding: .utf8)) ?? ""
             if testo.contains("Permission denied") { throw Guasto(msg: "La password di root non è giusta. Se non l'hai mai cambiata è “alpine”.") }
             if p.terminationStatus == 3 { throw Guasto(msg: "Sull'iPhone manca \(f.nome). L'iPhone deve essere attivato: completa la configurazione iniziale e riprova.") }
-            guard p.terminationStatus == 0 else { throw Guasto(msg: "Copia di \(f.nome) non riuscita (codice \(p.terminationStatus)). Tieni l'iPhone sbloccato e riprova. \(testo.prefix(160))", ritenta: true) }
+            guard p.terminationStatus == 0 else {
+                log("SSH porta \(t.porta) [\(f.nome)]: uscita \(p.terminationStatus) — \(testo.suffix(500))")
+                throw Guasto(msg: "Copia di \(f.nome) non riuscita (codice \(p.terminationStatus)). Tieni l'iPhone sbloccato e riprova. \(testo.prefix(160))", ritenta: true)
+            }
         }
         try controlla(tmp, udid: udid)
         let nuovo = dove.deletingLastPathComponent().appendingPathComponent("attivazione.nuova")

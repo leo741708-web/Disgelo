@@ -121,7 +121,8 @@ extension Motore {
             let dove = self.attivazione
             try FileManager.default.createDirectory(at: self.mia, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             self.scrivi("Copio i dati di attivazione via USB.")
-            try await Task.detached { try Telefono.salvaAttivazione(udid: u, password: password, dove: dove) }.value
+            let log: @Sendable (String) -> Void = { s in Task { @MainActor in self.scrivi(s) } }
+            try await Task.detached { try Telefono.salvaAttivazione(udid: u, password: password, dove: dove, log: log) }.value
             self.rileggi(); self.aggiornaRequisiti()
             self.scrivi("Dati di attivazione salvati e controllati.")
         }
