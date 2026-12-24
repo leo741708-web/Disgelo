@@ -7,7 +7,11 @@ cd "${0:A:h}"
 DEST="${1:-$PWD/build}"; FIRMA="${FIRMA:--}"
 APP="$DEST/Disgelo.app"; TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 N="$TMP/Disgelo.app/Contents"; mkdir -p "$N/MacOS" "$N/Resources/tool/bin" "$DEST"
-swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macosx14.0 -file-prefix-map "$PWD=." Sources/*.swift -o "$N/MacOS/Disgelo"
+# GUI universale: arm64 (Apple Silicon) + x86_64 (Intel), unite con lipo.
+swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macosx14.0 -file-prefix-map "$PWD=." Sources/*.swift -o "$N/MacOS/Disgelo.arm64"
+swiftc -O -swift-version 5 -parse-as-library -target x86_64-apple-macosx14.0 -file-prefix-map "$PWD=." Sources/*.swift -o "$N/MacOS/Disgelo.x86_64"
+lipo -create "$N/MacOS/Disgelo.arm64" "$N/MacOS/Disgelo.x86_64" -output "$N/MacOS/Disgelo"
+rm "$N/MacOS/Disgelo.arm64" "$N/MacOS/Disgelo.x86_64"
 for i in 0 1 2 3; do cp "art/render/$i.png" "$N/Resources/"; done
 mkdir "$TMP/D.iconset"
 for s in 16 32 128 256 512; do
@@ -30,7 +34,7 @@ cat > "$N/Info.plist" <<P
 <key>CFBundleName</key><string>Disgelo</string><key>CFBundleDisplayName</key><string>Disgelo</string>
 <key>CFBundleIdentifier</key><string>local.disgelo.app</string><key>CFBundleExecutable</key><string>Disgelo</string>
 <key>CFBundleIconFile</key><string>Disgelo</string><key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.4</string><key>CFBundleVersion</key><string>10</string>
+<key>CFBundleShortVersionString</key><string>1.4</string><key>CFBundleVersion</key><string>11</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string><key>CFBundleLocalizations</key><array><string>en</string><string>it</string></array><key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P

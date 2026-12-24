@@ -21,7 +21,7 @@ Italian if your Mac is in Italian, otherwise English. To change it for Disgelo o
 
 - iPhone 5s Global, `iPhone6,2`: A1457, A1518, A1528 or A1530.
 - iPhone 5s GSM, `iPhone6,1`: A1453 or A1533 — **supported, but not yet tested on a real device** (the Global one is).
-- A Mac with Apple silicon, macOS 14 or later, and Rosetta (the app helps you install it).
+- A Mac with macOS 14 or later — Apple silicon or Intel. On Apple silicon it also needs Rosetta (the app helps you install it).
 - A USB cable, internet and about 21 GB of free space.
 - The iPhone **activated and jailbroken**, just once, to copy its activation data.
 

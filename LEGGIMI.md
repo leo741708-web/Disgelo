@@ -21,7 +21,7 @@ Italiano se il Mac è in italiano, altrimenti inglese. Per cambiarla solo in Dis
 
 - iPhone 5s Global, `iPhone6,2`: A1457, A1518, A1528 o A1530.
 - iPhone 5s GSM, `iPhone6,1`: A1453 o A1533 — **supportato, ma non ancora provato su un iPhone vero** (il Global sì).
-- Mac con chip Apple, macOS 14 o successivo, e Rosetta (l'app ti aiuta a installarla).
+- Mac con macOS 14 o successivo — chip Apple o Intel. Su chip Apple serve anche Rosetta (l'app ti aiuta a installarla).
 - Un cavo USB, internet e circa 21 GB liberi.
 - L'iPhone **attivato e con jailbreak**, una volta sola, per copiare i dati di attivazione.
 
