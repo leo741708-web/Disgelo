@@ -1,0 +1,19 @@
+# Build
+build/
+*.app/
+
+# macOS
+.DS_Store
+
+# Python (prove/)
+__pycache__/
+*.pyc
+
+# Firmware: mai nel repo
+*.ipsw
+
+# Dati personali / di dispositivo: mai nel repo
+dispositivi/
+attivazione/
+*activation_record*
+*.shsh2
