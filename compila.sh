@@ -34,7 +34,7 @@ cat > "$N/Info.plist" <<P
 <key>CFBundleName</key><string>Disgelo</string><key>CFBundleDisplayName</key><string>Disgelo</string>
 <key>CFBundleIdentifier</key><string>local.disgelo.app</string><key>CFBundleExecutable</key><string>Disgelo</string>
 <key>CFBundleIconFile</key><string>Disgelo</string><key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.4</string><key>CFBundleVersion</key><string>11</string>
+<key>CFBundleShortVersionString</key><string>1.4</string><key>CFBundleVersion</key><string>12</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string><key>CFBundleLocalizations</key><array><string>en</string><string>it</string></array><key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P

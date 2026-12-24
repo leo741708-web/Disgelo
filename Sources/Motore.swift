@@ -231,7 +231,7 @@ enum Fase: Equatable {
     case benvenuto, requisiti, attivazione, salvataggio, scarico(String, Double), preparazione(String), conferma, restore(String, Double), ripristinato
 }
 
-struct Guasto: Error { let msg: String }
+struct Guasto: Error { let msg: String; var ritenta = false }
 
 @MainActor final class Motore: ObservableObject {
     @Published var modo: Modo = .assente
