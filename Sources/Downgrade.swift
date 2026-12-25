@@ -122,10 +122,36 @@ extension Motore {
             try FileManager.default.createDirectory(at: self.mia, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             self.scrivi("Copio i dati di attivazione via USB.")
             let log: @Sendable (String) -> Void = { s in Task { @MainActor in self.scrivi(s) } }
-            try await Task.detached { try Telefono.salvaAttivazione(udid: u, password: password, dove: dove, log: log) }.value
+            do {
+                try await Task.detached { try Telefono.salvaAttivazione(udid: u, password: password, dove: dove, log: log) }.value
+            } catch let e as Guasto where e.nonAttivato {
+                guard self.chiediProcediSenzaAttivazione() else { throw e }
+                try? self.segnaAttivazioneSaltata()
+                self.rileggi(); self.aggiornaRequisiti()
+                self.scrivi("Procederò SENZA i dati di attivazione, come richiesto. L'iPhone dovrà attivarsi normalmente dopo il downgrade.")
+                return
+            }
+            try? FileManager.default.removeItem(at: self.mia.appendingPathComponent("attivazione-saltata"))
             self.rileggi(); self.aggiornaRequisiti()
             self.scrivi("Dati di attivazione salvati e controllati.")
         }
+    }
+
+    /// Chiede se fare il downgrade senza i dati di attivazione (device non attivato). Non rimuove nulla dal sistema.
+    func chiediProcediSenzaAttivazione() -> Bool {
+        if demo { return true }
+        let a = NSAlert(); a.alertStyle = .critical
+        a.messageText = tr("L'iPhone non risulta attivato: non ci sono dati di attivazione da salvare.")
+        a.informativeText = tr("Puoi fare il downgrade lo stesso, ma senza questi dati iOS 7 si fermerà alla schermata di attivazione; se l'iPhone è bloccato su iCloud resterà bloccato. Procedi solo se l'iPhone è legalmente tuo.")
+        a.addButton(withTitle: tr("Annulla"))
+        a.addButton(withTitle: tr("Procedi senza attivazione"))
+        return a.runModal() == .alertSecondButtonReturn
+    }
+
+    func segnaAttivazioneSaltata() throws {
+        try FileManager.default.createDirectory(at: mia, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        FileManager.default.createFile(atPath: mia.appendingPathComponent("attivazione-saltata").path, contents: Data())
+        attivazioneSaltata = true
     }
 
     // MARK: IPSW da Apple
@@ -187,7 +213,7 @@ extension Motore {
     func aggiornaRequisiti() {
         if demo {
             requisiti = [Requisito(id: "iphone", testo: "iPhone 5s collegato", ok: true, aiuto: ""), Requisito(id: "altri", testo: "Nessun altro iPhone o iPad collegato", ok: true, aiuto: ""),
-                         Requisito(id: "attivazione", testo: "Dati di attivazione salvati", ok: datiAttivazione, aiuto: "Servono per attivare iOS 7. Si copiano una volta sola dall'iPhone con jailbreak."), Requisito(id: "ipsw", testo: "IPSW di iOS 7.0 e 12.5.8", ok: ipswDemo, aiuto: "Circa 4,5 GB, direttamente da Apple."),
+                         Requisito(id: "attivazione", testo: "Dati di attivazione salvati", ok: datiAttivazione || attivazioneSaltata, aiuto: "Servono per attivare iOS 7. Si copiano una volta sola dall'iPhone con jailbreak."), Requisito(id: "ipsw", testo: "IPSW di iOS 7.0 e 12.5.8", ok: ipswDemo, aiuto: "Circa 4,5 GB, direttamente da Apple."),
                          Requisito(id: "spazio", testo: "Spazio libero sul Mac", ok: true, aiuto: ""), Requisito(id: "corrente", testo: "Mac carico o collegato alla corrente", ok: true, aiuto: "")]
             return
         }
@@ -198,7 +224,7 @@ extension Motore {
         let nuovi = [
             Requisito(id: "iphone", testo: "iPhone 5s collegato", ok: bersaglio != nil && modo != .assente, aiuto: "Usa un cavo USB collegato direttamente al Mac."),
             Requisito(id: "altri", testo: "Nessun altro iPhone o iPad collegato", ok: altri == 0, aiuto: "Scollega l'altro dispositivo: così non può essere cancellato per errore."),
-            Requisito(id: "attivazione", testo: "Dati di attivazione salvati", ok: datiAttivazione, aiuto: stato == "Unactivated" ? "Questo iPhone non è attivato. Completa prima la configurazione iniziale." : "Servono per attivare iOS 7. Si copiano una volta sola dall'iPhone con jailbreak."),
+            Requisito(id: "attivazione", testo: attivazioneSaltata && !datiAttivazione ? "Downgrade senza dati di attivazione (scelto)" : "Dati di attivazione salvati", ok: datiAttivazione || attivazioneSaltata, aiuto: stato == "Unactivated" ? "Questo iPhone non è attivato. Completa prima la configurazione iniziale." : "Servono per attivare iOS 7. Si copiano una volta sola dall'iPhone con jailbreak."),
             Requisito(id: "ipsw", testo: pronto ? "IPSW personalizzato già pronto" : "IPSW di iOS 7.0 e 12.5.8", ok: pronto || ciSonoIPSW, aiuto: "Circa 4,5 GB, direttamente da Apple."),
             Requisito(id: "spazio", testo: "\(serve) GB liberi sul Mac", ok: libero > serve << 30, aiuto: "Libera spazio sul disco."),
             Requisito(id: "corrente", testo: "Mac carico o collegato alla corrente", ok: Self.corrente(), aiuto: "Collega l'alimentatore: il Mac non deve spegnersi durante il ripristino."),
@@ -243,7 +269,8 @@ extension Motore {
         for u in [cantiere, resti] where fm.fileExists(atPath: u.path) { try fm.removeItem(at: u) }
         try fm.createDirectory(at: cantiere, withIntermediateDirectories: true)
 
-        try Telefono.controlla(attivazione, udid: noti.first { $0.value.ecid == b.ecid }?.key)
+        if !attivazioneSaltata { try Telefono.controlla(attivazione, udid: noti.first { $0.value.ecid == b.ecid }?.key) }
+        else { scrivi("Downgrade senza dati di attivazione: non li inserisco nell'IPSW.") }
         let u7 = cartellaIPSW.appendingPathComponent(nomeIOS7), u12 = cartellaIPSW.appendingPathComponent(Self.nomeIOS12)
         try await script(["sorgenti", radice.path, b.modello, u7.path, apple.path], errore: "Non sono riuscito a ottenere i file originali di Apple. Servono internet e gli IPSW: controllali e riprova.")
 

@@ -231,7 +231,7 @@ enum Fase: Equatable {
     case benvenuto, requisiti, attivazione, salvataggio, scarico(String, Double), preparazione(String), conferma, restore(String, Double), ripristinato
 }
 
-struct Guasto: Error { let msg: String; var ritenta = false }
+struct Guasto: Error { let msg: String; var ritenta = false; var nonAttivato = false }
 
 @MainActor final class Motore: ObservableObject {
     @Published var modo: Modo = .assente
@@ -255,6 +255,7 @@ struct Guasto: Error { let msg: String; var ritenta = false }
     /// Vero se per questo iPhone ci sono file di avvio integri, cioè se il downgrade è già stato fatto.
     @Published var avviabile = false
     @Published var datiAttivazione = false
+    @Published var attivazioneSaltata = false
     var preparato = false, ipswDemo = false
     var rosetta: Bool?
 
@@ -290,6 +291,7 @@ struct Guasto: Error { let msg: String; var ritenta = false }
         guard let b = bersaglio else { return }
         avviabile = Motore.controllaFile(b.cartella).isEmpty
         datiAttivazione = (try? Telefono.controlla(mia.appendingPathComponent("attivazione"), udid: nil)) != nil
+        attivazioneSaltata = FileManager.default.fileExists(atPath: mia.appendingPathComponent("attivazione-saltata").path)
     }
 
     /// Registro senza ECID, UDID, numeri di serie e nome utente: si può incollare in una richiesta di aiuto.

@@ -107,23 +107,28 @@ elif [[ $fase == ipsw ]]; then
     rm "$root"
     H() { "$B/hfsplus" tmp1/rootfs.raw "$@"; }
     H grow 2500000000
-    echo "@@ Inserisco i dati di attivazione"
     H rm System/Library/CoreServices/powerd.bundle/powerd
     H rm System/Library/LaunchDaemons/com.apple.powerd.plist
-    H mkdir private/var/root/Library/Lockdown/activation_records
-    H mkdir private/var/mobile/Library/FairPlay/iTunes_Control/iTunes
-    H mkdir private/var/wireless
-    H mkdir private/var/wireless/Library
-    H mkdir private/var/wireless/Library/Preferences
-    A=private/var/root/Library/Lockdown/activation_records/activation_record.plist
-    I=private/var/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv
-    C=private/var/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist
-    # hfsplus non accetta percorsi con spazi in modo affidabile: copio qui i file.
-    cp "$dati/activation_record.plist" a; cp "$dati/IC-Info.sisv" i
-    cp "$dati/com.apple.commcenter.device_specific_nobackup.plist" c
-    H add a "$A"; H add i "$I"; H add c "$C"
-    H chmod 666 "$A"; H chmod 664 "$I"; H chmod 600 "$C"
-    H extract "$A" a2; H extract "$I" i2; H extract "$C" c2; cmp a a2; cmp i i2; cmp c c2
+    if [ -f "$dati/activation_record.plist" ]; then
+        echo "@@ Inserisco i dati di attivazione"
+        H mkdir private/var/root/Library/Lockdown/activation_records
+        H mkdir private/var/mobile/Library/FairPlay/iTunes_Control/iTunes
+        H mkdir private/var/wireless
+        H mkdir private/var/wireless/Library
+        H mkdir private/var/wireless/Library/Preferences
+        A=private/var/root/Library/Lockdown/activation_records/activation_record.plist
+        I=private/var/mobile/Library/FairPlay/iTunes_Control/iTunes/IC-Info.sisv
+        C=private/var/wireless/Library/Preferences/com.apple.commcenter.device_specific_nobackup.plist
+        # hfsplus non accetta percorsi con spazi in modo affidabile: copio qui i file.
+        cp "$dati/activation_record.plist" a; cp "$dati/IC-Info.sisv" i
+        cp "$dati/com.apple.commcenter.device_specific_nobackup.plist" c
+        H add a "$A"; H add i "$I"; H add c "$C"
+        H chmod 666 "$A"; H chmod 664 "$I"; H chmod 600 "$C"
+        H extract "$A" a2; H extract "$I" i2; H extract "$C" c2; cmp a a2; cmp i i2; cmp c c2
+    else
+        # Nessun dato di attivazione (scelto dall'utente): l'iPhone si attiverà normalmente.
+        echo "@@ Procedo senza dati di attivazione"
+    fi
     echo "@@ Ricompongo il sistema"
     "$B/dmg" build tmp1/rootfs.raw "tmp2/$FS" > tmp1/dmg.txt
     pieno "tmp2/$FS"; rm -rf tmp1
