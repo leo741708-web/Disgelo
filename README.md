@@ -2,9 +2,11 @@
 
 [Italiano](LEGGIMI.md)
 
-A Mac app that takes the **iPhone 5s** (GSM and Global) back to **iOS 7.0**, with a working passcode and Touch ID, and starts it up after every restart.
+A Mac app that takes the **iPhone 5s** (GSM and Global) back to **iOS 7.0**, with a working passcode and Touch ID, an optional Cydia jailbreak, and starts it up after every restart.
 
 Free and unofficial. Not affiliated with Apple. Use it at your own risk.
+
+Disgelo drives the whole SEP bridge unlock itself, from inside a tethered downgrade — restore, jailbreak and startup in one app, one click.
 
 ## Before you start
 
@@ -32,8 +34,9 @@ Italian if your Mac is in Italian, otherwise English. To change it for Disgelo o
 3. Open Disgelo, connect the iPhone and press **Get started**.
 4. Press **Copy…** for the activation data and **Download** for the iOS files, which come from Apple.
 5. Press **Prepare**: a few minutes, and the iPhone isn't touched.
-6. Confirm the erase and follow the DFU guide. The restore takes about 10 minutes.
-7. Press **Start iOS 7.0**.
+6. If you want Cydia too, leave **Install the jailbreak (Cydia)** checked.
+7. Confirm the erase and follow the DFU guide. The restore takes about 10 minutes.
+8. Press **Start iOS 7.0**.
 
 ## If something goes wrong
 

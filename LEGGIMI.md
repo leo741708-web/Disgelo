@@ -2,9 +2,11 @@
 
 [English](README.md)
 
-App per Mac che riporta l'**iPhone 5s** (GSM e Global) a **iOS 7.0**, con codice e Touch ID funzionanti, e lo riaccende a ogni riavvio.
+App per Mac che riporta l'**iPhone 5s** (GSM e Global) a **iOS 7.0**, con codice e Touch ID funzionanti, jailbreak con Cydia facoltativo, e lo riaccende a ogni riavvio.
 
 Gratuita e non ufficiale. Non è collegata ad Apple. La usi a tuo rischio.
+
+Disgelo gestisce da solo tutto lo sblocco via SEP bridge, dentro un downgrade tethered: ripristino, jailbreak e avvio in un'unica app, con un click.
 
 ## Prima di iniziare
 
@@ -32,8 +34,9 @@ Italiano se il Mac è in italiano, altrimenti inglese. Per cambiarla solo in Dis
 3. Apri Disgelo, collega l'iPhone e premi **Inizia**.
 4. Premi **Copia…** per i dati di attivazione e **Scarica** per i file di iOS, che arrivano da Apple.
 5. Premi **Prepara**: pochi minuti, l'iPhone non viene toccato.
-6. Conferma la cancellazione e segui la guida per il DFU. Il ripristino dura circa 10 minuti.
-7. Premi **Avvia iOS 7.0**.
+6. Se vuoi anche Cydia, lascia spuntato **Installa il jailbreak (Cydia)**.
+7. Conferma la cancellazione e segui la guida per il DFU. Il ripristino dura circa 10 minuti.
+8. Premi **Avvia iOS 7.0**.
 
 ## Se qualcosa non va
 
