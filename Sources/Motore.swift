@@ -256,6 +256,7 @@ struct Guasto: Error { let msg: String; var ritenta = false; var nonAttivato = f
     @Published var avviabile = false
     @Published var datiAttivazione = false
     @Published var attivazioneSaltata = false
+    @Published var jailbreak = UserDefaults.standard.bool(forKey: "jailbreak") { didSet { UserDefaults.standard.set(jailbreak, forKey: "jailbreak") } }
     var preparato = false, ipswDemo = false
     var rosetta: Bool?
 

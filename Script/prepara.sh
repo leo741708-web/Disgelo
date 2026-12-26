@@ -70,7 +70,7 @@ elif [[ $fase == avvio ]]; then
 
 elif [[ $fase == ipsw ]]; then
     uscita="$6"; w="$uscita.lavoro"; rm -rf "${w:?}"; mkdir -p "$w"; trap 'rm -rf "${w:?}"' EXIT
-    ipsw7="$4"; ipsw12="$5"; dati="$7"; cd "$w"
+    ipsw7="$4"; ipsw12="$5"; dati="$7"; jb="${8:-0}"; cd "$w"
     FS=038-87199-058.dmg; RD=038-87170-068.dmg
     echo "@@ Estraggo iOS 7.0"
     unzip -q "$ipsw7" -d tmp1
@@ -128,6 +128,14 @@ elif [[ $fase == ipsw ]]; then
     else
         # Nessun dato di attivazione (scelto dall'utente): l'iPhone si attiverà normalmente.
         echo "@@ Procedo senza dati di attivazione"
+    fi
+    if [ "$jb" = "1" ]; then
+        # Jailbreak cucito nell'IPSW: Cydia (freeze) + untether di evasi0n7 per 7.0, come in Legacy-iOS-Kit.
+        echo "@@ Installo il jailbreak (Cydia)"
+        cp "$tool/jailbreak/freeze.tar.gz" freeze.tar.gz; gzip -df freeze.tar.gz
+        H untar freeze.tar
+        H untar "$tool/jailbreak/evasi0n7-untether-70.tar"
+        : > .cydia_no_stash; H add .cydia_no_stash .cydia_no_stash
     fi
     echo "@@ Ricompongo il sistema"
     "$B/dmg" build tmp1/rootfs.raw "tmp2/$FS" > tmp1/dmg.txt

@@ -21,6 +21,7 @@ done
 iconutil -c icns "$TMP/D.iconset" -o "$N/Resources/Disgelo.icns"
 cp strumenti/* "$N/Resources/tool/bin/"
 cp Script/prepara.sh Script/apple.n51ap.txt Script/apple.n53ap.txt Script/chiavi.txt "$N/Resources/tool/"
+mkdir "$N/Resources/tool/jailbreak"; cp jailbreak/* "$N/Resources/tool/jailbreak/"
 mkdir "$N/Resources/en.lproj" "$N/Resources/it.lproj"; for l in en it; do echo '"CFBundleName" = "Disgelo";' > "$N/Resources/$l.lproj/InfoPlist.strings"; done
 cp LICENZE.md "$N/Resources/"; cp -R licenze "$N/Resources/licenze"
 xattr -cr "$TMP/Disgelo.app"; chmod -R u+rwX "$TMP/Disgelo.app"; chmod +x "$N/Resources/tool/bin/"* "$N/Resources/tool/prepara.sh"
@@ -34,7 +35,7 @@ cat > "$N/Info.plist" <<P
 <key>CFBundleName</key><string>Disgelo</string><key>CFBundleDisplayName</key><string>Disgelo</string>
 <key>CFBundleIdentifier</key><string>local.disgelo.app</string><key>CFBundleExecutable</key><string>Disgelo</string>
 <key>CFBundleIconFile</key><string>Disgelo</string><key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.4</string><key>CFBundleVersion</key><string>14</string>
+<key>CFBundleShortVersionString</key><string>1.4</string><key>CFBundleVersion</key><string>16</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string><key>CFBundleLocalizations</key><array><string>en</string><string>it</string></array><key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P

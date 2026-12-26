@@ -258,6 +258,9 @@ struct Vista: View {
                 Bottone(id: "salva", testo: "Copia i dati", principale: true, ui: ui) { salva() }.disabled(!pronto).opacity(pronto ? 1 : 0.45)
                 Bottone(id: "guida", testo: "Guida al jailbreak", ui: ui) { NSWorkspace.shared.open(URL(string: "https://ios.cfw.guide")!) }
             }.padding(.top, 8)
+            if !m.datiAttivazione {
+                Bottone(id: "salta-attivazione", testo: "Procedi senza questi dati", ui: ui) { ui.password = ""; m.saltaAttivazione() }
+            }
             Bottone(id: "indietro", testo: "Indietro", ui: ui) { ui.password = ""; m.apriDowngrade() }
         }
     }
@@ -290,6 +293,12 @@ struct Vista: View {
                     }
                 }
             }.frame(maxWidth: 430, alignment: .leading)
+            Toggle(isOn: $m.jailbreak) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Installa il jailbreak (Cydia)")).font(.system(size: 15))
+                    Text(tr("Mette Cydia nell'IPSW con l'untether di evasi0n7. Facoltativo.")).font(.system(size: 13)).opacity(0.85).fixedSize(horizontal: false, vertical: true)
+                }
+            }.toggleStyle(.checkbox).padding(.top, 2)
             HStack(spacing: 14) {
                 Bottone(id: "prepara", testo: "Prepara", principale: true, ui: ui) { m.preparaDowngrade() }
                     .disabled(!m.tuttoPronto).opacity(m.tuttoPronto ? 1 : 0.45)

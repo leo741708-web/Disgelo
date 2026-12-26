@@ -71,6 +71,7 @@ extension Motore {
 
     var ipswPronto: URL { mia.appendingPathComponent("iOS7.ipsw") }
     var ipswImpronta: URL { ipswPronto.appendingPathExtension("sha256") }
+    var ipswJB: URL { ipswPronto.appendingPathExtension("jb") }
     var cantiere: URL { mia.appendingPathComponent("cantiere") }
     var attivazione: URL { mia.appendingPathComponent("attivazione") }
     /// File di Apple estratti dagli IPSW o scaricati da Apple: l'app non li contiene.
@@ -152,6 +153,28 @@ extension Motore {
         try FileManager.default.createDirectory(at: mia, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         FileManager.default.createFile(atPath: mia.appendingPathComponent("attivazione-saltata").path, contents: Data())
         attivazioneSaltata = true
+    }
+
+    /// Salta il salvataggio dei dati di attivazione per qualunque motivo (non solo "non attivato"):
+    /// es. il tester non riesce a copiarli (SSH irraggiungibile, niente jailbreak sul device sorgente, ecc.).
+    /// Stessa conseguenza di chiediProcediSenzaAttivazione: iOS 7 si fermerà alla schermata di attivazione.
+    func chiediSaltaAttivazioneSempre() -> Bool {
+        if demo { return true }
+        let a = NSAlert(); a.alertStyle = .warning
+        a.messageText = tr("Procedere senza copiare i dati di attivazione?")
+        a.informativeText = tr("Puoi fare il downgrade lo stesso, ma senza questi dati iOS 7 si fermerà alla schermata di attivazione; se l'iPhone è bloccato su iCloud resterà bloccato. Procedi solo se l'iPhone è legalmente tuo.")
+        a.addButton(withTitle: tr("Annulla"))
+        a.addButton(withTitle: tr("Procedi senza attivazione"))
+        return a.runModal() == .alertSecondButtonReturn
+    }
+
+    func saltaAttivazione() {
+        guard lavoro == nil, !datiAttivazione else { return }
+        guard chiediSaltaAttivazioneSempre() else { return }
+        try? segnaAttivazioneSaltata()
+        rileggi(); aggiornaRequisiti()
+        scrivi("Procederò SENZA i dati di attivazione, come richiesto. L'iPhone dovrà attivarsi normalmente dopo il downgrade.")
+        fase = .requisiti
     }
 
     // MARK: IPSW da Apple
@@ -278,12 +301,14 @@ extension Motore {
         try await script(["firma", radice.path, b.modello, b.ecidHex, cantiere.path], errore: "Apple non ha dato la firma di iOS 12.5.8. Controlla la connessione; se non lo firma più, il downgrade non è possibile.")
         try await script(["avvio", radice.path, b.modello, cantiere.appendingPathComponent("im4m").path, cantiere.path, apple.path], errore: "Non sono riuscito a creare i file di avvio. Il Registro dice dove si è fermato.")
 
+        let jbOra = jailbreak ? "1" : "0"
         if ceIPSWPronto {
             fase = .preparazione("Controllo l'IPSW già pronto")
             let u = ipswPronto, att = (try? String(contentsOf: ipswImpronta, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
-            if await Task.detached(operation: { Motore.sha256(u) }).value == att { scrivi("IPSW personalizzato integro."); return }
+            let jbSalvato = (try? String(contentsOf: ipswJB, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "0"
+            if jbSalvato == jbOra, await Task.detached(operation: { Motore.sha256(u) }).value == att { scrivi("IPSW personalizzato integro."); return }
             try Task.checkCancellation()
-            scrivi("L'IPSW personalizzato è rovinato: lo ricreo.")
+            scrivi(jbSalvato != jbOra ? "Opzione jailbreak cambiata: ricreo l'IPSW." : "L'IPSW personalizzato è rovinato: lo ricreo.")
             try? fm.removeItem(at: ipswImpronta)
             guard ciSonoIPSW else { throw Guasto(msg: "L'IPSW personalizzato è rovinato e non trovo quelli originali per ricrearlo.") }
         }
@@ -294,11 +319,12 @@ extension Motore {
         guard await h12 == Self.improntaIOS12 else { throw Guasto(msg: "\(Self.nomeIOS12) è rovinato o diverso da quello provato.") }
         try Task.checkCancellation()
         try? fm.removeItem(at: ipswPronto)
-        try await script(["ipsw", radice.path, b.modello, u7.path, u12.path, ipswPronto.path, attivazione.path], errore: "Non sono riuscito a creare l'IPSW. Il Registro dice dove si è fermato.")
+        try await script(["ipsw", radice.path, b.modello, u7.path, u12.path, ipswPronto.path, attivazione.path, jbOra], errore: "Non sono riuscito a creare l'IPSW. Il Registro dice dove si è fermato.")
         fase = .preparazione("Calcolo l'impronta dell'IPSW")
         let u = ipswPronto
         guard let h = await Task.detached(operation: { Motore.sha256(u) }).value else { throw Guasto(msg: "Non riesco a rileggere l'IPSW appena creato.") }
         try h.write(to: ipswImpronta, atomically: true, encoding: .utf8)
+        try? jbOra.write(to: ipswJB, atomically: true, encoding: .utf8)
     }
 
     // MARK: Ripristino (cancella l'iPhone)

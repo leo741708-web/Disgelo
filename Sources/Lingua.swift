@@ -84,6 +84,10 @@ private let dizionario: [String: String] = [
     "Puoi fare il downgrade lo stesso, ma senza questi dati iOS 7 si fermerà alla schermata di attivazione; se l'iPhone è bloccato su iCloud resterà bloccato. Procedi solo se l'iPhone è legalmente tuo.": "You can still downgrade, but without this data iOS 7 will stop at the activation screen; if the iPhone is iCloud-locked it stays locked. Only proceed if the iPhone is legally yours.",
     "Procedi senza attivazione": "Proceed without activation",
     "Downgrade senza dati di attivazione (scelto)": "Downgrade without activation data (chosen)",
+    "Procedi senza questi dati": "Proceed without this data",
+    "Procedere senza copiare i dati di attivazione?": "Proceed without copying the activation data?",
+    "Installa il jailbreak (Cydia)": "Install the jailbreak (Cydia)",
+    "Mette Cydia nell'IPSW con l'untether di evasi0n7. Facoltativo.": "Adds Cydia to the IPSW with the evasi0n7 untether. Optional.",
     // Scaricamento e preparazione
     "Scarico iOS da Apple": "Downloading iOS from Apple", "File {} di {}": "File {} of {}", "Controllo file {} di {}": "Checking file {} of {}",
     "Sono circa 4,5 GB. Se interrompi, la prossima volta riprende da qui.": "It's about 4.5 GB. If you stop, it picks up from here next time.", "Interrompi": "Stop",
