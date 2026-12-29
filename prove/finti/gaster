@@ -1,0 +1,6 @@
+#!/bin/sh
+# Finto gaster: non tocca nessun iPhone, lascia solo lo stato USB su DFU sbloccato.
+. "$(cd "$(dirname "$0")" && pwd)/comune.sh"
+echo "gaster finto: $1"
+case "$1" in pwn|reset) dfu; echo "checkm8 ok";; esac
+exit 0

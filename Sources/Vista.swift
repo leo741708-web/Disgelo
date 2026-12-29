@@ -28,11 +28,11 @@ struct Bottone: View {
     var body: some View {
         Button { ui.neve.scuoti(id, 1); azione() } label: {
             Text(tr(testo)).font(.system(size: principale ? 17 : 14, weight: principale ? .semibold : .medium))
-                .foregroundStyle(principale ? notte : .white)
+                .foregroundColor(principale ? notte : .white)
                 .padding(.horizontal, principale ? 30 : 18)
                 .frame(minWidth: principale ? 230 : 0, minHeight: principale ? 50 : 38)
                 .background(RoundedRectangle(cornerRadius: 14, style: .circular)
-                    .fill(principale ? AnyShapeStyle(ambra) : AnyShapeStyle(.white.opacity(ui.sopra == id ? 0.26 : 0.16))))
+                    .fill(principale ? ambra : Color.white.opacity(ui.sopra == id ? 0.26 : 0.16)))
                 .contentShape(RoundedRectangle(cornerRadius: 14))
         }
         .buttonStyle(.plain)
@@ -78,7 +78,7 @@ struct Vista: View {
         }
         .coordinateSpace(name: "scena")
         .onPreferenceChange(Appoggi.self) { ui.neve.appoggi($0) }
-        .foregroundStyle(.white)
+        .foregroundColor(.white)
         .frame(width: 920, height: 620)
         .ignoresSafeArea()
         .preferredColorScheme(.dark)
@@ -95,16 +95,19 @@ struct Vista: View {
         }
     }
 
-    func neve(dietro: Bool) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 40, paused: !ui.visibile || fermo || m.fase == .lavoro(.pwn))) { t in
-            Canvas { g, s in
-                if dietro {
-                    ui.neve.calore = disgelo
-                    if fermo { ui.neve.posata(s) } else { ui.neve.avanza(t.date.timeIntervalSinceReferenceDate, s) }
-                    if !fermo { ui.neve.disegnaFiocchi(&g) }
-                } else { ui.neve.disegnaCumuli(&g) }
-            }
-        }.accessibilityHidden(true)
+    // Canvas e TimelineView sono macOS 12+: su Big Sur la neve (decorativa) non viene disegnata.
+    @ViewBuilder func neve(dietro: Bool) -> some View {
+        if #available(macOS 12.0, *) {
+            TimelineView(.animation(minimumInterval: 1.0 / 40, paused: !ui.visibile || fermo || m.fase == .lavoro(.pwn))) { t in
+                Canvas { g, s in
+                    if dietro {
+                        ui.neve.calore = disgelo
+                        if fermo { ui.neve.posata(s) } else { ui.neve.avanza(t.date.timeIntervalSinceReferenceDate, s) }
+                        if !fermo { ui.neve.disegnaFiocchi(&g) }
+                    } else { ui.neve.disegnaCumuli(&g) }
+                }
+            }.accessibilityHidden(true)
+        }
     }
 
     var telefono: some View {
@@ -121,7 +124,7 @@ struct Vista: View {
     var testata: some View {
         HStack {
             Spacer()
-            if m.demo { Text("DEMO").font(.system(size: 11, weight: .bold)).padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(ambra)).foregroundStyle(notte) }
+            if m.demo { Text("DEMO").font(.system(size: 11, weight: .bold)).padding(.horizontal, 8).padding(.vertical, 3).background(Capsule().fill(ambra)).foregroundColor(notte) }
             Button { ui.neveAccesa.toggle() } label: {
                 Label(tr(ui.neveAccesa ? "Neve accesa" : "Neve spenta"), systemImage: "snowflake").font(.system(size: 12)).opacity(ui.neveAccesa ? 1 : 0.7)
             }.buttonStyle(.plain).help(tr("Accende o spegne la neve"))
@@ -192,9 +195,9 @@ struct Vista: View {
         case .restore(let p, let v): ripristino(p, v)
         case .ripristinato:
             VStack(alignment: .leading, spacing: 16) {
-                titolo("iOS 7.0 è installato")
+                titolo("iOS \(m.versione) è installato")
                 testo(m.modo == .assente ? "Aspetto che l'iPhone torni in Recovery." : "Ora accendilo. Ti guido di nuovo nel DFU, come farai a ogni riavvio.")
-                Bottone(id: "avvia", testo: "Avvia iOS 7.0", principale: true, ui: ui) { m.avvia() }.padding(.top, 14)
+                Bottone(id: "avvia", testo: "Avvia iOS \(m.versione)", principale: true, ui: ui) { m.avvia() }.padding(.top, 14)
                 Bottone(id: "dopo", testo: "Più tardi", ui: ui) { m.ricomincia() }
             }
         }
@@ -204,14 +207,14 @@ struct Vista: View {
 
     func barra(_ v: Double) -> some View {
         HStack(spacing: 14) {
-            ProgressView(value: v).tint(ambra).frame(width: 330)
-            Text("\(Int(v * 100))%").font(.system(size: 15)).monospacedDigit().transaction { $0.animation = nil }
+            ProgressView(value: v).accentColor(ambra).frame(width: 330)
+            Text("\(Int(v * 100))%").font(.system(size: 15)).cifreFisse().transaction { $0.animation = nil }
         }
     }
 
     func punto(_ simbolo: String, _ t: String, _ s: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 13) {
-            Image(systemName: simbolo).foregroundStyle(ambra).font(.system(size: 16)).frame(width: 22)
+            Image(systemName: simbolo).foregroundColor(ambra).font(.system(size: 16)).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(tr(t)).font(.system(size: 15, weight: .semibold))
                 Text(tr(s)).font(.system(size: 13)).lineSpacing(2).opacity(0.9).fixedSize(horizontal: false, vertical: true)
@@ -237,7 +240,7 @@ struct Vista: View {
 
     func passo(_ n: Int, _ s: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 13) {
-            Text("\(n)").font(.system(size: 20, weight: .light)).foregroundStyle(ambra).frame(width: 18)
+            Text("\(n)").font(.system(size: 20, weight: .light)).foregroundColor(ambra).frame(width: 18)
             Text(tr(s)).font(.system(size: 15)).lineSpacing(2).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -251,8 +254,7 @@ struct Vista: View {
             passo(1, "Con l'iPhone attivato, fai il jailbreak alla versione di iOS che c'è adesso.")
             passo(2, "Installa OpenSSH da Cydia o Sileo. Con checkra1n non serve: è già incluso.")
             passo(3, "Collega l'iPhone acceso e sbloccato, poi scrivi la password di root. Se non l'hai mai cambiata è “alpine”.")
-            SecureField(tr("Password di root"), text: $ui.password).textFieldStyle(.roundedBorder).font(.system(size: 15)).frame(width: 230).padding(.leading, 31)
-                .onSubmit { if pronto { salva() } }
+            SecureField(tr("Password di root"), text: $ui.password, onCommit: { if pronto { salva() } }).textFieldStyle(.roundedBorder).font(.system(size: 15)).frame(width: 230).padding(.leading, 31)
             if !acceso && !m.demo { testo("Ora non vedo l'iPhone acceso. Collegalo e sbloccalo.") }
             HStack(spacing: 14) {
                 Bottone(id: "salva", testo: "Copia i dati", principale: true, ui: ui) { salva() }.disabled(!pronto).opacity(pronto ? 1 : 0.45)
@@ -268,13 +270,13 @@ struct Vista: View {
 
     var requisiti: some View {
         VStack(alignment: .leading, spacing: 14) {
-            titolo("Downgrade a iOS 7.0")
+            titolo("Downgrade a iOS \(m.versione)")
             // Se manca quasi tutto lo spazio serve all'elenco.
-            if m.requisiti.filter({ !$0.ok }).count < 4 { testo("Cancella tutto l'iPhone e reinstalla iOS 7.0 con codice e Touch ID funzionanti.") }
+            if m.requisiti.filter({ !$0.ok }).count < 4 { testo("Cancella tutto l'iPhone e reinstalla iOS \(m.versione) con codice e Touch ID funzionanti.") }
             VStack(alignment: .leading, spacing: 7) {
                 ForEach(m.requisiti) { r in
                     HStack(alignment: .firstTextBaseline, spacing: 11) {
-                        Image(systemName: r.ok ? "checkmark.circle.fill" : "exclamationmark.circle").foregroundStyle(r.ok ? ambra : .white).frame(width: 20)
+                        Image(systemName: r.ok ? "checkmark.circle.fill" : "exclamationmark.circle").foregroundColor(r.ok ? ambra : .white).frame(width: 20)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(tr(r.testo)).font(.system(size: 15, weight: r.ok ? .regular : .semibold))
                             if !r.ok { Text(tr(r.aiuto)).font(.system(size: 13)).opacity(0.85).fixedSize(horizontal: false, vertical: true) }
@@ -293,6 +295,15 @@ struct Vista: View {
                     }
                 }
             }.frame(maxWidth: 430, alignment: .leading)
+            if m.versioniDisponibili.count > 1 {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(tr("Versione di iOS da installare")).font(.system(size: 15))
+                    Picker("", selection: $m.versioneScelta) {
+                        ForEach(m.versioniDisponibili, id: \.self) { v in Text("iOS \(v)").tag(v) }
+                    }.pickerStyle(.segmented).labelsHidden().frame(maxWidth: 220, alignment: .leading)
+                    Text(tr("Il 7.0.6 è l'ultima versione a 32 bit; tieni il 7.0 per confronto.")).font(.system(size: 13)).opacity(0.85).fixedSize(horizontal: false, vertical: true)
+                }.padding(.top, 2)
+            }
             Toggle(isOn: $m.jailbreak) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tr("Installa il jailbreak (Cydia)")).font(.system(size: 15))
@@ -312,14 +323,14 @@ struct Vista: View {
             titolo("Tutto pronto")
             testo("Da qui in poi l'iPhone viene cancellato: foto, app, impostazioni e jailbreak. Non si può annullare.")
             testo("Ci vogliono circa 10 minuti. Tieni il cavo collegato e il Mac aperto.")
-            Bottone(id: "cancella", testo: "Cancella e installa iOS 7.0", principale: true, ui: ui) { if confermaCancellazione() { m.ripristina() } }.padding(.top, 14)
+            Bottone(id: "cancella", testo: "Cancella e installa iOS \(m.versione)", principale: true, ui: ui) { if confermaCancellazione() { m.ripristina() } }.padding(.top, 14)
             Bottone(id: "indietro", testo: "Non ora", ui: ui) { m.ricomincia() }
         }
     }
 
     func ripristino(_ p: String, _ v: Double) -> some View {
         VStack(alignment: .leading, spacing: 18) {
-            titolo("Installo iOS 7.0")
+            titolo("Installo iOS \(m.versione)")
             Text(tr(p)).font(.system(size: 16, weight: .semibold)).transaction { $0.animation = nil }
             barra(v)
             testo("Non staccare il cavo e non chiudere il Mac. L'iPhone può riavviarsi e mostrare del testo: è normale.")
@@ -331,19 +342,20 @@ struct Vista: View {
         if m.demo { return true }
         let a = NSAlert(); a.alertStyle = .critical
         a.messageText = tr("Cancellare tutto l'iPhone 5s?")
-        a.informativeText = tr("Verrà installato iOS 7.0. I dati che contiene adesso non si possono recuperare.")
+        a.informativeText = tr("Verrà installato iOS \(m.versione). I dati che contiene adesso non si possono recuperare.")
         a.addButton(withTitle: tr("Annulla"))
         let b = a.addButton(withTitle: tr("Cancella e installa")); b.hasDestructiveAction = true
         return a.runModal() == .alertSecondButtonReturn
     }
 
     func scegliIPSW() {
-        let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = false
-        p.message = tr("Scegli la cartella che contiene i due IPSW")
-        guard p.runModal() == .OK, let u = p.url else { return }
-        m.cartellaIPSW = u
+        let p = NSOpenPanel(); p.canChooseDirectories = true; p.canChooseFiles = true; p.allowsMultipleSelection = true
+        p.message = tr("Scegli i due IPSW, o la cartella che li contiene")
+        p.directoryURL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads")
+        guard p.runModal() == .OK, !p.urls.isEmpty else { return }
+        m.scegliIPSW(p.urls)
         if !m.ciSonoIPSW {
-            let a = NSAlert(); a.messageText = tr("Gli IPSW non sono in questa cartella")
+            let a = NSAlert(); a.messageText = tr("Non ho trovato i due IPSW")
             a.informativeText = tr("Servono, con questi nomi:\n\(m.nomeIOS7)\n\(Motore.nomeIOS12)"); a.runModal()
         }
     }
@@ -352,8 +364,8 @@ struct Vista: View {
         let (t, d, b): (String, String, String?) = {
             if !m.avviabile {
                 switch m.modo {
-                case .assente: return ("Collega l'iPhone 5s", "Disgelo riporta l'iPhone 5s a iOS 7.0, con codice e Touch ID funzionanti. Collegalo al Mac con il cavo USB.", nil)
-                case .normale(let v): return ("iPhone 5s trovato", "Ha iOS \(v). Ti accompagno passo per passo nel downgrade a iOS 7.0. Prima di cancellare qualcosa ti chiedo conferma.", nil)
+                case .assente: return ("Collega l'iPhone 5s", "Disgelo riporta l'iPhone 5s, GSM o Global, a iOS 7.0.6: codice e Touch ID funzionanti, jailbreak con Cydia se lo vuoi. Collegalo al Mac con il cavo USB.", nil)
+                case .normale(let v): return ("iPhone 5s trovato", "Ha iOS \(v). Ti accompagno passo per passo nel downgrade a iOS \(m.versione). Prima di cancellare qualcosa ti chiedo conferma.", nil)
                 case .recovery, .dfu: return ("iPhone 5s trovato", "È in Recovery o in DFU. Se devi ancora copiare i dati di attivazione, prima accendilo normalmente.", nil)
                 case .altro: break
                 }
@@ -394,8 +406,8 @@ struct Vista: View {
         return VStack(alignment: .leading, spacing: 14) {
             titolo(t); testo(d)
             if !n.isEmpty {
-                Text(n).font(.system(size: 110, weight: .ultraLight)).monospacedDigit().foregroundStyle(ambra)
-                    .contentTransition(.numericText(countsDown: true)).animation(.snappy(duration: 0.35), value: n)
+                Text(n).font(.system(size: 110, weight: .ultraLight)).cifreFisse().foregroundColor(ambra)
+                    .transizioneNumerica().animation(.snappy(duration: 0.35), value: n)
             }
             else if attesa { ProgressView().controlSize(.large).padding(.vertical, 38) }
             else { Color.clear.frame(height: 131) } // pausa iniziale: spazio riservato, niente numero
@@ -411,7 +423,7 @@ struct Vista: View {
                 ForEach(Passo.allCases, id: \.rawValue) { q in
                     HStack(spacing: 11) {
                         Group {
-                            if q.rawValue < p.rawValue { Image(systemName: "checkmark.circle.fill").foregroundStyle(ambra) }
+                            if q.rawValue < p.rawValue { Image(systemName: "checkmark.circle.fill").foregroundColor(ambra) }
                             else if q == p { ProgressView().controlSize(.small) }
                             else { Image(systemName: "circle").opacity(0.5) }
                         }.frame(width: 20)
@@ -429,11 +441,11 @@ struct Vista: View {
             Text(tr("Registro")).font(.title2)
             ScrollView {
                 Text(m.registro.isEmpty ? tr("Ancora niente da mostrare.") : trRegistro(m.registro.joined(separator: "\n")))
-                    .font(.system(size: 11, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.system(size: 11, design: .monospaced)).testoSelezionabile().frame(maxWidth: .infinity, alignment: .leading)
             }.frame(width: 640, height: 340)
             HStack {
                 Button(tr("Copia")) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(trRegistro(m.registroCondivisibile), forType: .string) }
-                Text(tr("La copia non contiene i codici del tuo iPhone.")).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(tr("La copia non contiene i codici del tuo iPhone.")).font(.system(size: 11)).foregroundColor(.secondary)
                 Spacer()
                 Button(tr("Chiudi")) { ui.registroAperto = false }.keyboardShortcut(.defaultAction)
             }
@@ -460,3 +472,20 @@ struct Vista: View {
 }
 
 let immagini: [NSImage] = (0..<4).map { i in Bundle.main.url(forResource: "\(i)", withExtension: "png").flatMap { NSImage(contentsOf: $0) } ?? NSImage() }
+
+// MARK: - Compatibilità Big Sur
+// Rifiniture introdotte dopo macOS 11: dove mancano, la vista resta semplicemente invariata.
+extension View {
+    /// monospacedDigit() è macOS 12+.
+    @ViewBuilder func cifreFisse() -> some View {
+        if #available(macOS 12.0, *) { monospacedDigit() } else { self }
+    }
+    /// textSelection(.enabled) è macOS 12+.
+    @ViewBuilder func testoSelezionabile() -> some View {
+        if #available(macOS 12.0, *) { textSelection(.enabled) } else { self }
+    }
+    /// contentTransition(.numericText) è macOS 13+.
+    @ViewBuilder func transizioneNumerica() -> some View {
+        if #available(macOS 13.0, *) { contentTransition(.numericText(countsDown: true)) } else { self }
+    }
+}

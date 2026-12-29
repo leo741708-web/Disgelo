@@ -135,12 +135,14 @@ final class Neve {
         } }
     }
 
+    @available(macOS 12.0, *)
     func disegnaFiocchi(_ g: inout GraphicsContext) {
         for f in fiocchi where !f.grumo {
             g.fill(Path(ellipseIn: CGRect(x: f.x - f.r, y: f.y - f.r, width: f.r * 2, height: f.r * 2)), with: .color(.white.opacity(0.25 + f.r * 0.2)))
         }
     }
 
+    @available(macOS 12.0, *)
     func disegnaCumuli(_ g: inout GraphicsContext) {
         for c in cumuli.values where c.h.contains(where: { $0 > 0.4 }) {
             var p = Path()

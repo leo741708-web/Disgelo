@@ -1,6 +1,10 @@
 import Foundation
 import IOKit
 import CryptoKit
+
+// Date().formatted(...) richiede macOS 12: su Catalina servono questi formattatori.
+private let oraStandard: DateFormatter = { let f = DateFormatter(); f.dateStyle = .none; f.timeStyle = .medium; return f }()
+private let dataNumerica: DateFormatter = { let f = DateFormatter(); f.dateStyle = .short; f.timeStyle = .none; return f }()
 import AppKit
 
 // MARK: - Dispositivo
@@ -24,7 +28,9 @@ enum USB {
     #else
     static func apple() -> [Voce] {
         var it: io_iterator_t = 0
-        guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("IOUSBHostDevice"), &it) == KERN_SUCCESS else { return [] }
+        // kIOMainPortDefault esiste da macOS 12; prima si chiamava kIOMasterPortDefault (stesso valore).
+        let porta: mach_port_t; if #available(macOS 12.0, *) { porta = kIOMainPortDefault } else { porta = kIOMasterPortDefault }
+        guard IOServiceGetMatchingServices(porta, IOServiceMatching("IOUSBHostDevice"), &it) == KERN_SUCCESS else { return [] }
         defer { IOObjectRelease(it) }
         var out: [Voce] = []
         while case let s = IOIteratorNext(it), s != 0 {
@@ -234,6 +240,8 @@ enum Fase: Equatable {
 struct Guasto: Error { let msg: String; var ritenta = false; var nonAttivato = false }
 
 @MainActor final class Motore: ObservableObject {
+    /// Ultimo messaggio "ERRORE:" arrivato da prepara.sh: piu' preciso di quello generico della fase.
+    var erroreScript: String?
     @Published var modo: Modo = .assente
     @Published var fase: Fase = .attesa
     @Published var registro: [String] = []
@@ -257,10 +265,15 @@ struct Guasto: Error { let msg: String; var ritenta = false; var nonAttivato = f
     @Published var datiAttivazione = false
     @Published var attivazioneSaltata = false
     @Published var jailbreak = UserDefaults.standard.bool(forKey: "jailbreak") { didSet { UserDefaults.standard.set(jailbreak, forKey: "jailbreak") } }
+    /// Versione iOS scelta dall'utente (per ora solo 7.0.6). Persistita come il jailbreak.
+    @Published var versioneScelta = UserDefaults.standard.string(forKey: "versione") ?? "7.0.6" { didSet { UserDefaults.standard.set(versioneScelta, forKey: "versione"); aggiornaRequisiti() } }
     var preparato = false, ipswDemo = false
     var rosetta: Bool?
 
-    var versione: String { bersaglio?.versione ?? "7.0" }
+    /// Versione effettivamente usabile: la scelta se disponibile per il modello collegato, altrimenti la prima disponibile.
+    var versione: String { Self.versioniDisponibili(modello).contains(versioneScelta) ? versioneScelta : (Self.versioniDisponibili(modello).first ?? "7.0.6") }
+    /// Versioni fra cui l'utente può scegliere per il modello collegato (per la UI).
+    var versioniDisponibili: [String] { Self.versioniDisponibili(modello) }
 
     init(demo: Bool, radice r: URL? = nil, archivio a: URL? = nil) {
         self.demo = demo
@@ -271,7 +284,7 @@ struct Guasto: Error { let msg: String; var ritenta = false; var nonAttivato = f
             while let self {
                 if self.lavoro == nil { await self.aggiornaModo() }
                 if self.fase == .requisiti { self.aggiornaRequisiti() }
-                try? await Task.sleep(for: .seconds(1.5))
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
             }
         }
     }
@@ -281,12 +294,12 @@ struct Guasto: Error { let msg: String; var ritenta = false; var nonAttivato = f
     func cartella(_ e: UInt64) -> URL { archivio.appendingPathComponent("dispositivi/0x" + String(e, radix: 16)) }
     var mia: URL { cartella(bersaglio?.ecid ?? 0) }
     func nuovoBersaglio(_ e: UInt64, _ modello: String = "iPhone6,2") -> Bersaglio {
-        Bersaglio(ecid: e, modello: modello, versione: "7.0", cartella: cartella(e).appendingPathComponent("avvio"))
+        Bersaglio(ecid: e, modello: modello, versione: "7.0.6", cartella: cartella(e).appendingPathComponent("avvio"))
     }
     func scegli(_ e: UInt64, _ modello: String) {
         guard bersaglio?.ecid != e else { return }
         preparato = false; bersaglio = nuovoBersaglio(e, modello); rileggi()
-        scrivi("iPhone 5s trovato" + (avviabile ? ", con i file di avvio di iOS 7.0." : "."))
+        scrivi("iPhone 5s trovato" + (avviabile ? ", con i file di avvio di iOS 7.0.6." : "."))
     }
     func rileggi() {
         guard let b = bersaglio else { return }
@@ -309,7 +322,7 @@ struct Guasto: Error { let msg: String; var ritenta = false; var nonAttivato = f
     }
 
     func scrivi(_ s: String) {
-        let ora = Date().formatted(date: .omitted, time: .standard)
+        let ora = oraStandard.string(from: Date())
         for r in s.split(whereSeparator: \.isNewline) where !r.allSatisfy(\.isWhitespace) {
             // Le barre di avanzamento riscrivono la riga: tengo solo l'ultima versione.
             registro.append("\(ora)  \(r.prefix(300))")
@@ -395,7 +408,7 @@ struct Guasto: Error { let msg: String; var ritenta = false; var nonAttivato = f
         guard lavoro == nil else { return }
         guard demo || liberaUSB() else { return }
         avviso = nil; verifica = nil
-        scrivi("--- Avvio, Disgelo \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "?"), \(Date().formatted(date: .numeric, time: .omitted))")
+        scrivi("--- Avvio, Disgelo \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] ?? "?"), \(dataNumerica.string(from: Date()))")
         falliraDowngrade = false; cancellazioneIniziata = false
         lancia(poi: .riuscito) { if self.demo { try await self.sequenzaDemo() } else { try await self.sequenza() } }
     }
@@ -457,6 +470,9 @@ struct Guasto: Error { let msg: String; var ritenta = false; var nonAttivato = f
     func annulla() { lavoro?.cancel() }
     func ricomincia() { if lavoro == nil { fase = .attesa } }
 
+    /// Quante volte tentare l'accensione prima di arrendersi: un singolo "tornato in Recovery" si risolve spesso da solo al tentativo successivo.
+    private let tentativiAvvio = 3
+
     private func sequenza() async throws {
         guard let b = bersaglio else { throw Guasto(msg: "Non vedo l'iPhone 5s. Controlla il cavo e riprova.") }
         fase = .lavoro(.dfu)
@@ -465,28 +481,36 @@ struct Guasto: Error { let msg: String; var ritenta = false; var nonAttivato = f
         guard app.isEmpty else { throw Guasto(msg: "File rovinati nell'app: \(app.joined(separator: ", ")). Scarica di nuovo Disgelo.") }
         guard avvio.isEmpty else { throw Guasto(msg: "Mancano i file di avvio di questo iPhone, o sono rovinati: \(avvio.joined(separator: ", ")).") }
 
-        try await sblocca(b)
+        for tentativo in 1...tentativiAvvio {
+            try await sblocca(b)
 
-        fase = .lavoro(.ibss);   try await invia(b.cartella.appendingPathComponent("iBSS.img4"), b)
-        try await aspetta(5);    try await presente(b)
-        fase = .lavoro(.ibec);   try await invia(b.cartella.appendingPathComponent("iBEC.img4"), b)
-        try await aspetta(5);    try await presente(b)
-        fase = .lavoro(.albero); try await invia(b.cartella.appendingPathComponent("DeviceTree.img4"), b); await comando("devicetree", b)
-        fase = .lavoro(.kernel); try await invia(b.cartella.appendingPathComponent("Kernelcache.img4"), b); await comando("bootx", b)
+            fase = .lavoro(.ibss);   try await invia(b.cartella.appendingPathComponent("iBSS.img4"), b)
+            try await aspetta(5);    try await presente(b)
+            fase = .lavoro(.ibec);   try await invia(b.cartella.appendingPathComponent("iBEC.img4"), b)
+            try await aspetta(5);    try await presente(b)
+            fase = .lavoro(.albero); try await invia(b.cartella.appendingPathComponent("DeviceTree.img4"), b); await comando("devicetree", b)
+            fase = .lavoro(.kernel); try await invia(b.cartella.appendingPathComponent("Kernelcache.img4"), b); await comando("bootx", b)
 
-        fase = .lavoro(.avvio)
-        scrivi("Kernel avviato: aspetto che iOS risponda.")
-        try await aspetta(15)
-        noti = [:]
-        var tornato = false
-        let ok = try await attendi(240) {
-            let m = await self.leggiModo()
-            if m == .recovery { tornato = true }
-            if case .normale = m { self.modo = m; return true }
-            return tornato
+            fase = .lavoro(.avvio)
+            scrivi("Kernel avviato: aspetto che iOS risponda.")
+            try await aspetta(15)
+            noti = [:]
+            var tornato = false
+            let ok = try await attendi(240) {
+                let m = await self.leggiModo()
+                if m == .recovery { tornato = true }
+                if case .normale = m { self.modo = m; return true }
+                return tornato
+            }
+            if !tornato {
+                if !ok { avviso = "I file sono stati inviati, ma il Mac non vede ancora iOS. Guarda lo schermo dell'iPhone: potrebbe servire lo sblocco." }
+                return
+            }
+            guard tentativo < tentativiAvvio else {
+                throw Guasto(msg: "L'iPhone è tornato in Recovery durante l'accensione, anche dopo \(tentativiAvvio) tentativi. Riprova più tardi: se si ripete sempre, copia il registro.")
+            }
+            scrivi("Tornato in Recovery: riprovo (tentativo \(tentativo + 1) di \(tentativiAvvio))...")
         }
-        if tornato { throw Guasto(msg: "L'iPhone è tornato in Recovery durante l'accensione. Riprova: se si ripete, copia il registro.") }
-        if !ok { avviso = "I file sono stati inviati, ma il Mac non vede ancora iOS. Guarda lo schermo dell'iPhone: potrebbe servire lo sblocco." }
     }
 
     /// Porta l'iPhone in DFU sbloccato, da qualsiasi stato parta.
@@ -538,7 +562,7 @@ struct Guasto: Error { let msg: String; var ritenta = false; var nonAttivato = f
         throw Guasto(msg: "Il DFU non è partito. Lascia i tasti e riprova: Power si rilascia al suono, Home resta premuto.")
     }
 
-    func aspetta(_ s: Double) async throws { try await Task.sleep(for: .seconds(s)) }
+    func aspetta(_ s: Double) async throws { try await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
 
     func attendi(_ s: Double, _ ok: () async -> Bool) async throws -> Bool {
         let fine = Date().addingTimeInterval(s)

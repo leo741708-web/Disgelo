@@ -1,0 +1,27 @@
+#!/bin/sh
+# Finto irecovery. Invii e comandi vanno sempre bene; e' l'invio di iBEC che porta
+# l'iPhone in Recovery, come succede davvero, perche' il Motore lo aspetta li'.
+. "$(cd "$(dirname "$0")" && pwd)/comune.sh"
+f=""; c=""; q=0
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -f) f="$2"; shift;;
+        -c) c="$2"; shift;;
+        -q) q=1;;
+    esac
+    shift
+done
+if [ $q -eq 1 ]; then echo "PWND:[checkm8]"; exit 0; fi
+if [ -n "$c" ]; then echo "comando $c inviato"; exit 0; fi
+if [ -n "$f" ]; then
+    echo "Sending $(basename "$f")"
+    case "$(basename "$f")" in
+        iBEC*)
+            recovery
+            # "altro-tardi": il secondo iPhone spunta a meta' strada, dopo i primi due controlli.
+            [ "$CASO" = "altro-tardi" ] && altro
+            ;;
+    esac
+    exit 0
+fi
+exit 0

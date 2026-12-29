@@ -36,10 +36,17 @@ def light(n,loc,size,e,col,target=(0,0,0)):
     o=bpy.data.objects.new(n,l); bpy.context.collection.objects.link(o); o.location=loc
     o.rotation_euler=(Vector(target)-Vector(loc)).to_track_quat('-Z','Y').to_euler()
 
-def ghiaccio(size,loc,strength,scale,m,seed=0):
-    bpy.ops.mesh.primitive_cube_add(size=1,location=loc); o=bpy.context.object
-    o.scale=size; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
-    b=o.modifiers.new('b','BEVEL'); b.width=min(size)*.24; b.segments=5
+def ghiaccio(size,loc,strength,scale,m,seed=0,rad=None):
+    """Blocco di ghiaccio. Con rad gli angoli della faccia hanno quel raggio: uno smusso
+    uniforme su un cubo sarebbe limitato dallo spessore e lascerebbe la sagoma squadrata."""
+    if rad:
+        o=box('ghiaccio',size,rad,loc,None,16,min(size[1]*.45,rad*.5))
+        bpy.ops.object.select_all(action='DESELECT')
+        bpy.context.view_layer.objects.active=o; o.select_set(True)
+    else:
+        bpy.ops.mesh.primitive_cube_add(size=1,location=loc); o=bpy.context.object
+        o.scale=size; bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
+        b=o.modifiers.new('b','BEVEL'); b.width=min(size)*.24; b.segments=5
     r=o.modifiers.new('r','REMESH'); r.mode='VOXEL'; r.voxel_size=.035
     t=bpy.data.textures.new('t','CLOUDS'); t.noise_scale=scale; t.noise_depth=2
     e=bpy.data.objects.new('e',None); bpy.context.collection.objects.link(e); e.location=(seed,seed*.7,0)
@@ -66,7 +73,7 @@ def scena(name):
     warm=(1,.42,.16)
     if name=='icona':
         ice,_=mat('ice2',(.86,.96,1),.2,0,1,1.2,coat=.6)
-        ghiaccio((3.5,1.3,3.5),(0,0,0),.10,1.3,ice,3)
+        ghiaccio((3.5,1.3,3.5),(0,0,0),.10,1.3,ice,3,rad=3.5*.225)  # 22,5% del lato: la proporzione degli angoli di macOS
         pm,b=mat('fondo',(.03,.2,.42),.6); nt=pm.node_tree
         tc=nt.nodes.new('ShaderNodeTexCoord'); sx=nt.nodes.new('ShaderNodeSeparateXYZ'); cr=nt.nodes.new('ShaderNodeValToRGB')
         nt.links.new(tc.outputs['Generated'],sx.inputs[0]); nt.links.new(sx.outputs[2],cr.inputs[0])
@@ -84,7 +91,7 @@ def scena(name):
         sp.points.add(len(pts)-1)
         for p,q in zip(sp.points,pts): p.co=q
         sp.use_cyclic_u=True; o=bpy.data.objects.new('q',c); bpy.context.collection.objects.link(o); o.location=(0,-.1,0); c.materials.append(g)
-        cam=(0,-9,.5); tgt=(0,0,0); res=(1024,1024); lens=74
+        cam=(0,-9.25,.5); tgt=(0,0,0); res=(1024,1024); lens=74  # distanza scelta perche' la sagoma occupi 824 px su 1024, come le icone di macOS
     else:
         st=int(name)
         H=5.6; W=H*58.6/123.8; T=H*7.6/123.8

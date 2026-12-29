@@ -8,10 +8,22 @@ DEST="${1:-$PWD/build}"; FIRMA="${FIRMA:--}"
 APP="$DEST/Disgelo.app"; TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 N="$TMP/Disgelo.app/Contents"; mkdir -p "$N/MacOS" "$N/Resources/tool/bin" "$DEST"
 # GUI universale: arm64 (Apple Silicon) + x86_64 (Intel), unite con lipo.
-swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macosx14.0 -file-prefix-map "$PWD=." Sources/*.swift -o "$N/MacOS/Disgelo.arm64"
-swiftc -O -swift-version 5 -parse-as-library -target x86_64-apple-macosx14.0 -file-prefix-map "$PWD=." Sources/*.swift -o "$N/MacOS/Disgelo.x86_64"
+swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macosx11.0 -file-prefix-map "$PWD=." -Xlinker -rpath -Xlinker @executable_path/../Frameworks Sources/*.swift -o "$N/MacOS/Disgelo.arm64"
+swiftc -O -swift-version 5 -parse-as-library -target x86_64-apple-macosx11.0 -file-prefix-map "$PWD=." -Xlinker -rpath -Xlinker @executable_path/../Frameworks Sources/*.swift -o "$N/MacOS/Disgelo.x86_64"
 lipo -create "$N/MacOS/Disgelo.arm64" "$N/MacOS/Disgelo.x86_64" -output "$N/MacOS/Disgelo"
 rm "$N/MacOS/Disgelo.arm64" "$N/MacOS/Disgelo.x86_64"
+# Concorrenza di Swift: libswift_Concurrency.dylib e' entrata nel sistema con macOS 12.
+# Su Big Sur 11 non c'e', e il linker la cerca via @rpath: senza questa copia dentro il
+# bundle l'app si avvia e poi crepa al primo await. La dipendenza e' debole, quindi il
+# guasto non si vede al lancio ma piu' tardi, ed e' per questo che era sfuggita.
+TC="$(dirname "$(dirname "$(xcrun -f swiftc)")")"
+CONC="$TC/lib/swift-5.5/macosx/libswift_Concurrency.dylib"
+if [[ ! -f $CONC ]]; then
+    echo "ERRORE: manca la libreria di compatibilita' $CONC"
+    echo "        senza, l'app non funziona su macOS 11. Installa gli strumenti da riga di comando."
+    exit 1
+fi
+mkdir -p "$N/Frameworks"; cp "$CONC" "$N/Frameworks/"
 for i in 0 1 2 3; do cp "art/render/$i.png" "$N/Resources/"; done
 mkdir "$TMP/D.iconset"
 for s in 16 32 128 256 512; do
@@ -20,7 +32,7 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$TMP/D.iconset" -o "$N/Resources/Disgelo.icns"
 cp strumenti/* "$N/Resources/tool/bin/"
-cp Script/prepara.sh Script/apple.n51ap.txt Script/apple.n53ap.txt Script/chiavi.txt "$N/Resources/tool/"
+cp Script/prepara.sh Script/apple.n51ap.txt Script/apple.n51ap.7.0.6.txt Script/apple.n53ap.txt Script/apple.n53ap.7.0.6.txt Script/chiavi.txt "$N/Resources/tool/"
 mkdir "$N/Resources/tool/jailbreak"; cp jailbreak/* "$N/Resources/tool/jailbreak/"
 mkdir "$N/Resources/en.lproj" "$N/Resources/it.lproj"; for l in en it; do echo '"CFBundleName" = "Disgelo";' > "$N/Resources/$l.lproj/InfoPlist.strings"; done
 cp LICENZE.md "$N/Resources/"; cp -R licenze "$N/Resources/licenze"
@@ -35,10 +47,11 @@ cat > "$N/Info.plist" <<P
 <key>CFBundleName</key><string>Disgelo</string><key>CFBundleDisplayName</key><string>Disgelo</string>
 <key>CFBundleIdentifier</key><string>local.disgelo.app</string><key>CFBundleExecutable</key><string>Disgelo</string>
 <key>CFBundleIconFile</key><string>Disgelo</string><key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.4</string><key>CFBundleVersion</key><string>16</string>
-<key>CFBundleDevelopmentRegion</key><string>en</string><key>CFBundleLocalizations</key><array><string>en</string><string>it</string></array><key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/>
+<key>CFBundleShortVersionString</key><string>1.2</string><key>CFBundleVersion</key><string>34</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string><key>CFBundleLocalizations</key><array><string>en</string><string>it</string></array><key>LSMinimumSystemVersion</key><string>11.0</string><key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P
+codesign --force $O -s "$FIRMA" "$N/Frameworks/libswift_Concurrency.dylib"
 codesign --force $O -s "$FIRMA" "$TMP/Disgelo.app"; codesign --verify --strict "$TMP/Disgelo.app"
 [[ -d "$APP" ]] && rm -rf "$APP"
 ditto "$TMP/Disgelo.app" "$APP"; echo "Creata: $APP"

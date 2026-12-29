@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-App per Mac che riporta l'**iPhone 5s** (GSM e Global) a **iOS 7.0**, con codice e Touch ID funzionanti, jailbreak con Cydia facoltativo, e lo riaccende a ogni riavvio.
+App per Mac che riporta l'**iPhone 5s** (GSM e Global) a **iOS 7.0.6**, con codice e Touch ID funzionanti, jailbreak con Cydia facoltativo, e lo riaccende a ogni riavvio.
 
 Gratuita e non ufficiale. Non è collegata ad Apple. La usi a tuo rischio.
 
@@ -23,7 +23,7 @@ Italiano se il Mac è in italiano, altrimenti inglese. Per cambiarla solo in Dis
 
 - iPhone 5s Global, `iPhone6,2`: A1457, A1518, A1528 o A1530.
 - iPhone 5s GSM, `iPhone6,1`: A1453 o A1533 — **supportato, ma non ancora provato su un iPhone vero** (il Global sì).
-- Mac con macOS 14 o successivo — chip Apple o Intel. Su chip Apple serve anche Rosetta (l'app ti aiuta a installarla).
+- Mac con macOS 11 Big Sur o successivo — chip Apple o Intel. Su chip Apple serve anche Rosetta (l'app ti aiuta a installarla).
 - Un cavo USB, internet e circa 21 GB liberi.
 - L'iPhone **attivato e con jailbreak**, una volta sola, per copiare i dati di attivazione.
 
@@ -36,7 +36,7 @@ Italiano se il Mac è in italiano, altrimenti inglese. Per cambiarla solo in Dis
 5. Premi **Prepara**: pochi minuti, l'iPhone non viene toccato.
 6. Se vuoi anche Cydia, lascia spuntato **Installa il jailbreak (Cydia)**.
 7. Conferma la cancellazione e segui la guida per il DFU. Il ripristino dura circa 10 minuti.
-8. Premi **Avvia iOS 7.0**.
+8. Premi **Avvia iOS 7.0.6**.
 
 ## Se qualcosa non va
 

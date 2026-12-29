@@ -17,10 +17,13 @@ import AppKit
         finestra.title = "Disgelo"; finestra.titleVisibility = .hidden; finestra.titlebarAppearsTransparent = true
         finestra.isReleasedWhenClosed = false; finestra.delegate = self
         let vista = NSHostingView(rootView: Vista(m: motore, ui: ui))
-        vista.safeAreaRegions = []; vista.sizingOptions = []
+        // Rifiniture disponibili solo su macOS recenti: su Catalina il comportamento predefinito va bene.
+        if #available(macOS 13.0, *) { vista.sizingOptions = [] }
+        if #available(macOS 13.3, *) { vista.safeAreaRegions = [] }
         finestra.contentView = vista
         finestra.setContentSize(NSSize(width: 920, height: 620)); finestra.center()
-        finestra.makeKeyAndOrderFront(nil); NSApp.activate()
+        finestra.makeKeyAndOrderFront(nil)
+        if #available(macOS 14.0, *) { NSApp.activate() } else { NSApp.activate(ignoringOtherApps: true) }
         istantanee()
     }
 
@@ -61,7 +64,7 @@ import AppKit
                 v.cacheDisplay(in: v.bounds, to: r)
                 try? r.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(n + ".png"))
             }
-            @MainActor func dormi(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+            @MainActor func dormi(_ s: Double) async { try? await Task.sleep(nanoseconds: UInt64(s * 1_000_000_000)) }
             await dormi(20); scatta("1-attesa")
             motore.avvia(); await dormi(4); scatta("2-guida")
             while true { if case .lavoro(.albero) = motore.fase { break }; await dormi(0.2) }

@@ -1,0 +1,28 @@
+#!/bin/sh
+# Finto idevicerestore: scrive gli argomenti ricevuti (cosi' la prova controlla che
+# l'ECID sia quello giusto) e recita le righe che l'app traduce in avanzamento.
+. "$(cd "$(dirname "$0")" && pwd)/comune.sh"
+args=""
+for a in "$@"; do args="${args:+$args|}$a"; done
+printf '%s' "$args" > "$STATO.arg"
+
+p() { echo "$1"; sleep 0.12; }
+p "Received SHSH blobs"
+p "Sending RestoreRamDisk"
+p "Waiting for device to enter restore mode"
+# Prima di questa riga l'app considera l'iPhone ancora intatto: e' qui che inizia a scrivere.
+[ "$CASO" = "guasto-prima" ] && { echo "ERROR: il ripristino si e' interrotto prima di scrivere"; exit 3; }
+p "successfully entered restore mode"
+p "Sending NORData"
+p "Creating partition map"
+for n in 10 30 50 70 90; do p "Sending filesystem now... [====    ] $n%"; done
+[ "$CASO" = "guasto-dopo" ] && { echo "ERROR: il ripristino si e' interrotto a meta'"; exit 4; }
+p "Verifying restore"
+p "Installing kernelcache"
+p "Updating baseband"
+p "Creating system key bag"
+p "Unmounting filesystems (29)"
+# "senza-DONE": esce bene ma senza l'ultima riga, il caso peggiore perche' sembra riuscito.
+[ "$CASO" = "senza-DONE" ] && exit 0
+p "DONE"
+exit 0

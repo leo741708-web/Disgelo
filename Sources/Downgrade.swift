@@ -14,7 +14,7 @@ struct Avanzamento {
         ("successfully entered restore mode", "Ripristino iniziato", 0.14, 0.14),
         ("Sending NORData", "Scrivo il firmware", 0.17, 0.17),
         ("Creating partition map", "Preparo la memoria", 0.20, 0.20),
-        ("Sending filesystem now", "Copio iOS 7.0", 0.24, 0.74),
+        ("Sending filesystem now", "Copio iOS 7.0.6", 0.24, 0.74),
         ("Verifying restore", "Controllo la copia", 0.76, 0.80),
         ("Installing kernelcache", "Installo il kernel", 0.82, 0.82),
         ("Updating baseband", "Aggiorno il modem", 0.85, 0.85),
@@ -44,16 +44,19 @@ struct Avanzamento {
 }
 
 extension Motore {
-    /// L'IPSW di iOS 7.0 dipende dal modello: GSM (iPhone6,1) e Global (iPhone6,2) hanno file e impronte diversi.
+    /// L'unica versione target è iOS 7.0.6 (build 11B651): un IPSW per modello, dati presi da api.ipsw.me come fa surrealra1n.
     struct FW7 { let nome: String; let url: URL; let byte: Int64; let sha: String }
-    static func fw7(_ modello: String) -> FW7 {
-        modello == "iPhone6,1"
-        ? FW7(nome: "iphone6,1_7.0_11a466_restore.ipsw",
-              url: URL(string: "https://secure-appldnld.apple.com/iOS7/091-9500.20130918.bgy5t/iphone6,1_7.0_11a466_restore.ipsw")!,
-              byte: 1_490_168_956, sha: "5b24346e050a64bf2e7abbfac6097a0f6171d51e04c1de2d415e4abc0ba68fa5")
-        : FW7(nome: "iphone6,2_7.0_11a466_restore.ipsw",
-              url: URL(string: "https://secure-appldnld.apple.com/iOS7/091-9498.20130918.lllkt/iphone6,2_7.0_11a466_restore.ipsw")!,
-              byte: 1_489_885_263, sha: "31ba4ee6645d770e0ed48f9f632e454ef13ed599f128ca60d66a408e88076a19")
+    /// Versioni offerte per ogni modello: solo 7.0.6, per entrambi i 5s (GSM n51ap e Global n53ap). Il 7.0 è stato tolto perché non si avvia.
+    static func versioniDisponibili(_ modello: String) -> [String] { ["iPhone6,1", "iPhone6,2"].contains(modello) ? ["7.0.6"] : [] }
+    static func fw7(_ modello: String = "iPhone6,2", _ versione: String = "7.0.6") -> FW7 {
+        if modello == "iPhone6,1" {
+            return FW7(nome: "iPhone6,1_7.0.6_11B651_Restore.ipsw",
+                       url: URL(string: "https://secure-appldnld.apple.com/iOS7/031-3045.20140221.8j5GW/iPhone6,1_7.0.6_11B651_Restore.ipsw")!,
+                       byte: 1_488_129_459, sha: "418dc298c86ceb9c67751d4d3bf05e9b323fc50a978f5797a41af4b14b0bf1ab")
+        }
+        return FW7(nome: "iPhone6,2_7.0.6_11B651_Restore.ipsw",
+                   url: URL(string: "https://secure-appldnld.apple.com/iOS7/031-3521.20140221.8j5GW/iPhone6,2_7.0.6_11B651_Restore.ipsw")!,
+                   byte: 1_488_005_853, sha: "1105497b57c4f67a2858ae10bef67a47a99e74bc506fd74c304a481e694b6e79")
     }
     // iOS 12.5.8 è l'IPSW universale a 64 bit: identico per GSM e Global.
     static let improntaIOS12 = "65bb7235c1c8c76c951a37c76746c3e7015fdbe9f05850e1a4705103c1f00238"
@@ -62,16 +65,22 @@ extension Motore {
 
     /// Modello dell'iPhone scelto; "iPhone6,2" (Global) come valore di sicurezza finché non ce n'è uno.
     var modello: String { bersaglio?.modello ?? "iPhone6,2" }
-    var nomeIOS7: String { Self.fw7(modello).nome }
-    var improntaIOS7: String { Self.fw7(modello).sha }
+    var nomeIOS7: String { Self.fw7(modello, versione).nome }
+    var improntaIOS7: String { Self.fw7(modello, versione).sha }
     var daScaricare: [(nome: String, url: URL, byte: Int64, sha: String)] {
-        let f = Self.fw7(modello)
+        let f = Self.fw7(modello, versione)
         return [(f.nome, f.url, f.byte, f.sha), (Self.nomeIOS12, Self.sorgenteIOS12, 3_017_069_797, Self.improntaIOS12)]
     }
 
     var ipswPronto: URL { mia.appendingPathComponent("iOS7.ipsw") }
     var ipswImpronta: URL { ipswPronto.appendingPathExtension("sha256") }
     var ipswJB: URL { ipswPronto.appendingPathExtension("jb") }
+    var ipswVer: URL { ipswPronto.appendingPathExtension("ver") }
+    /// Impronta degli strumenti con cui l'IPSW e' stato costruito. impronte.txt elenca TUTTI i file
+    /// di tool/ (prepara.sh, chiavi, binari), quindi la sua impronta cambia appena uno di loro cambia:
+    /// basta confrontarla per sapere se l'IPSW gia' pronto e' stato fatto con questa versione dell'app.
+    var ipswTool: URL { ipswPronto.appendingPathExtension("tool") }
+    nonisolated static func improntaStrumenti(_ radice: URL) -> String { sha256(radice.appendingPathComponent("impronte.txt")) ?? "?" }
     var cantiere: URL { mia.appendingPathComponent("cantiere") }
     var attivazione: URL { mia.appendingPathComponent("attivazione") }
     /// File di Apple estratti dagli IPSW o scaricati da Apple: l'app non li contiene.
@@ -81,7 +90,32 @@ extension Motore {
         get { UserDefaults.standard.string(forKey: "cartellaIPSW").map { URL(fileURLWithPath: $0) } ?? scaricati }
         set { UserDefaults.standard.set(newValue.path, forKey: "cartellaIPSW"); aggiornaRequisiti() }
     }
-    var ciSonoIPSW: Bool { [nomeIOS7, Self.nomeIOS12].allSatisfy { FileManager.default.fileExists(atPath: cartellaIPSW.appendingPathComponent($0).path) } }
+    /// Dove cercare gli IPSW: la cartella scelta, i Download, la Scrivania e quella dei download dell'app.
+    var cartelleIPSW: [URL] {
+        let h = FileManager.default.homeDirectoryForCurrentUser
+        return [cartellaIPSW, h.appendingPathComponent("Downloads"), h.appendingPathComponent("Desktop"), scaricati]
+    }
+    /// L'IPSW con questo nome, ovunque sia: prima il file scelto a mano, poi le cartelle note.
+    func trovaIPSW(_ nome: String) -> URL? {
+        let fm = FileManager.default
+        if let p = UserDefaults.standard.string(forKey: "ipsw:" + nome), fm.fileExists(atPath: p) { return URL(fileURLWithPath: p) }
+        return cartelleIPSW.map { $0.appendingPathComponent(nome) }.first { fm.fileExists(atPath: $0.path) }
+    }
+    /// Ricorda gli IPSW scelti a mano, da qualsiasi cartella: riconosce i file dalla dimensione esatta, così valgono anche se rinominati.
+    func scegliIPSW(_ scelti: [URL]) {
+        let fm = FileManager.default
+        for u in scelti {
+            var dir: ObjCBool = false
+            guard fm.fileExists(atPath: u.path, isDirectory: &dir) else { continue }
+            if dir.boolValue { UserDefaults.standard.set(u.path, forKey: "cartellaIPSW"); continue }
+            let byte = ((try? fm.attributesOfItem(atPath: u.path))?[.size] as? NSNumber)?.int64Value
+            if let nome = daScaricare.first(where: { $0.byte == byte })?.nome ?? [nomeIOS7, Self.nomeIOS12].first(where: { $0 == u.lastPathComponent }) {
+                UserDefaults.standard.set(u.path, forKey: "ipsw:" + nome)
+            }
+        }
+        aggiornaRequisiti()
+    }
+    var ciSonoIPSW: Bool { [nomeIOS7, Self.nomeIOS12].allSatisfy { trovaIPSW($0) != nil } }
     var ceIPSWPronto: Bool { [ipswPronto, ipswImpronta].allSatisfy { FileManager.default.fileExists(atPath: $0.path) } }
 
     nonisolated static func sha256(_ u: URL) -> String? {
@@ -186,6 +220,7 @@ extension Motore {
             return
         }
         UserDefaults.standard.removeObject(forKey: "cartellaIPSW")
+        for n in [nomeIOS7, Self.nomeIOS12] { UserDefaults.standard.removeObject(forKey: "ipsw:" + n) }
         lancia(poi: .requisiti) { try await self.scarica(self.daScaricare); self.aggiornaRequisiti() }
     }
 
@@ -199,7 +234,7 @@ extension Motore {
             if !fm.fileExists(atPath: fine.path) {
                 scrivi("Scarico \(f.nome) da \(f.url.host ?? "")")
                 let base = fatti
-                let occhio = Task { @MainActor in while !Task.isCancelled { self.fase = .scarico(voce, min(1, (base + Double(peso(parte))) / totale)); try? await Task.sleep(for: .milliseconds(500)) } }
+                let occhio = Task { @MainActor in while !Task.isCancelled { self.fase = .scarico(voce, min(1, (base + Double(peso(parte))) / totale)); try? await Task.sleep(nanoseconds: 500_000_000) } }
                 defer { occhio.cancel() }
                 if peso(parte) > f.byte { try fm.removeItem(at: parte) }
                 if peso(parte) < f.byte {
@@ -236,7 +271,7 @@ extension Motore {
     func aggiornaRequisiti() {
         if demo {
             requisiti = [Requisito(id: "iphone", testo: "iPhone 5s collegato", ok: true, aiuto: ""), Requisito(id: "altri", testo: "Nessun altro iPhone o iPad collegato", ok: true, aiuto: ""),
-                         Requisito(id: "attivazione", testo: "Dati di attivazione salvati", ok: datiAttivazione || attivazioneSaltata, aiuto: "Servono per attivare iOS 7. Si copiano una volta sola dall'iPhone con jailbreak."), Requisito(id: "ipsw", testo: "IPSW di iOS 7.0 e 12.5.8", ok: ipswDemo, aiuto: "Circa 4,5 GB, direttamente da Apple."),
+                         Requisito(id: "attivazione", testo: "Dati di attivazione salvati", ok: datiAttivazione || attivazioneSaltata, aiuto: "Servono per attivare iOS 7. Si copiano una volta sola dall'iPhone con jailbreak."), Requisito(id: "ipsw", testo: "IPSW di iOS \(versione) e 12.5.8", ok: ipswDemo, aiuto: "Circa 4,5 GB, direttamente da Apple. Se li hai gia, scegli i due file da qualsiasi cartella."),
                          Requisito(id: "spazio", testo: "Spazio libero sul Mac", ok: true, aiuto: ""), Requisito(id: "corrente", testo: "Mac carico o collegato alla corrente", ok: true, aiuto: "")]
             return
         }
@@ -248,10 +283,11 @@ extension Motore {
             Requisito(id: "iphone", testo: "iPhone 5s collegato", ok: bersaglio != nil && modo != .assente, aiuto: "Usa un cavo USB collegato direttamente al Mac."),
             Requisito(id: "altri", testo: "Nessun altro iPhone o iPad collegato", ok: altri == 0, aiuto: "Scollega l'altro dispositivo: così non può essere cancellato per errore."),
             Requisito(id: "attivazione", testo: attivazioneSaltata && !datiAttivazione ? "Downgrade senza dati di attivazione (scelto)" : "Dati di attivazione salvati", ok: datiAttivazione || attivazioneSaltata, aiuto: stato == "Unactivated" ? "Questo iPhone non è attivato. Completa prima la configurazione iniziale." : "Servono per attivare iOS 7. Si copiano una volta sola dall'iPhone con jailbreak."),
-            Requisito(id: "ipsw", testo: pronto ? "IPSW personalizzato già pronto" : "IPSW di iOS 7.0 e 12.5.8", ok: pronto || ciSonoIPSW, aiuto: "Circa 4,5 GB, direttamente da Apple."),
+            Requisito(id: "ipsw", testo: pronto ? "IPSW personalizzato già pronto" : "IPSW di iOS \(versione) e 12.5.8", ok: pronto || ciSonoIPSW, aiuto: "Circa 4,5 GB, direttamente da Apple. Se li hai gia, scegli i due file da qualsiasi cartella."),
             Requisito(id: "spazio", testo: "\(serve) GB liberi sul Mac", ok: libero > serve << 30, aiuto: "Libera spazio sul disco."),
             Requisito(id: "corrente", testo: "Mac carico o collegato alla corrente", ok: Self.corrente(), aiuto: "Collega l'alimentatore: il Mac non deve spegnersi durante il ripristino."),
-        ] + (rosetta == false ? [Requisito(id: "rosetta", testo: "Rosetta", ok: false, aiuto: "Un componente gratuito di Apple, necessario ad alcuni strumenti.")] : [])
+        ] + (versioniDisponibili.isEmpty ? [Requisito(id: "modello", testo: "Modello non supportato", ok: false, aiuto: "Disgelo funziona solo con l'iPhone 5s: iPhone6,1 (GSM) e iPhone6,2 (Global).")] : [])
+          + (rosetta == false ? [Requisito(id: "rosetta", testo: "Rosetta", ok: false, aiuto: "Un componente gratuito di Apple, necessario ad alcuni strumenti.")] : [])
         if nuovi != requisiti { requisiti = nuovi }
     }
     var tuttoPronto: Bool { !requisiti.isEmpty && requisiti.allSatisfy(\.ok) }
@@ -263,19 +299,21 @@ extension Motore {
         aggiornaRequisiti()
         guard tuttoPronto, demo || rosetta != nil else { return }
         preparato = false
-        scrivi("--- Preparazione del downgrade a iOS 7.0")
+        scrivi("--- Preparazione del downgrade a iOS \(versione)")
         lancia(poi: .conferma) { if self.demo { try await self.preparazioneDemo() } else { try await self.preparazione() }; self.preparato = true }
     }
 
     private func script(_ a: [String], errore: String) async throws {
+        erroreScript = nil
         let c = await eseguiDalVivo(radice.appendingPathComponent("prepara.sh"), a, cartella: mia) { r in
             Task { @MainActor in
                 if r.hasPrefix("@@ ") { if r != "@@ Fatto", case .preparazione = self.fase { self.fase = .preparazione(String(r.dropFirst(3))) } }
+                if r.hasPrefix("ERRORE: ") { self.erroreScript = String(r.dropFirst(8)) }
                 if !r.hasPrefix("0x"), !r.hasPrefix("run ") { self.scrivi(r) }
             }
         }
         try Task.checkCancellation()
-        guard c == 0 else { throw Guasto(msg: errore) }
+        guard c == 0 else { throw Guasto(msg: erroreScript ?? errore) }
     }
 
     private func preparazione() async throws {
@@ -294,21 +332,25 @@ extension Motore {
 
         if !attivazioneSaltata { try Telefono.controlla(attivazione, udid: noti.first { $0.value.ecid == b.ecid }?.key) }
         else { scrivi("Downgrade senza dati di attivazione: non li inserisco nell'IPSW.") }
-        let u7 = cartellaIPSW.appendingPathComponent(nomeIOS7), u12 = cartellaIPSW.appendingPathComponent(Self.nomeIOS12)
-        try await script(["sorgenti", radice.path, b.modello, u7.path, apple.path], errore: "Non sono riuscito a ottenere i file originali di Apple. Servono internet e gli IPSW: controllali e riprova.")
+        guard let u7 = trovaIPSW(nomeIOS7), let u12 = trovaIPSW(Self.nomeIOS12) else { throw Guasto(msg: "Non trovo i due IPSW. Usa Li ho gia per sceglierli da qualsiasi cartella, oppure falli scaricare all'app.") }
+        try await script(["sorgenti", radice.path, b.modello, u7.path, apple.path, versione], errore: "Non sono riuscito a ottenere i file originali di Apple. Servono internet e gli IPSW: controllali e riprova.")
 
         fase = .preparazione("Chiedo ad Apple la firma di iOS 12.5.8")
-        try await script(["firma", radice.path, b.modello, b.ecidHex, cantiere.path], errore: "Apple non ha dato la firma di iOS 12.5.8. Controlla la connessione; se non lo firma più, il downgrade non è possibile.")
-        try await script(["avvio", radice.path, b.modello, cantiere.appendingPathComponent("im4m").path, cantiere.path, apple.path], errore: "Non sono riuscito a creare i file di avvio. Il Registro dice dove si è fermato.")
+        try await script(["firma", radice.path, b.modello, b.ecidHex, cantiere.path, u12.path], errore: "Non sono riuscito a ottenere la firma di iOS 12.5.8. Il Registro dice se l'ha rifiutata Apple o se si è interrotto uno strumento.")
+        try await script(["avvio", radice.path, b.modello, cantiere.appendingPathComponent("im4m").path, cantiere.path, apple.path, versione], errore: "Non sono riuscito a creare i file di avvio. Il Registro dice dove si è fermato.")
 
         let jbOra = jailbreak ? "1" : "0"
         if ceIPSWPronto {
             fase = .preparazione("Controllo l'IPSW già pronto")
             let u = ipswPronto, att = (try? String(contentsOf: ipswImpronta, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
             let jbSalvato = (try? String(contentsOf: ipswJB, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "0"
-            if jbSalvato == jbOra, await Task.detached(operation: { Motore.sha256(u) }).value == att { scrivi("IPSW personalizzato integro."); return }
+            // Marcatore assente = IPSW di una versione precedente dell'app, che non lo scriveva: si rifa'.
+            let verSalvato = (try? String(contentsOf: ipswVer, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let toolSalvato = (try? String(contentsOf: ipswTool, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let toolOra = Motore.improntaStrumenti(radice)
+            if jbSalvato == jbOra, verSalvato == versione, toolSalvato == toolOra, await Task.detached(operation: { Motore.sha256(u) }).value == att { scrivi("IPSW personalizzato integro."); return }
             try Task.checkCancellation()
-            scrivi(jbSalvato != jbOra ? "Opzione jailbreak cambiata: ricreo l'IPSW." : "L'IPSW personalizzato è rovinato: lo ricreo.")
+            scrivi(verSalvato != versione ? "Versione iOS cambiata: ricreo l'IPSW." : jbSalvato != jbOra ? "Opzione jailbreak cambiata: ricreo l'IPSW." : toolSalvato != toolOra ? "L'app è cambiata: ricreo l'IPSW." : "L'IPSW personalizzato è rovinato: lo ricreo.")
             try? fm.removeItem(at: ipswImpronta)
             guard ciSonoIPSW else { throw Guasto(msg: "L'IPSW personalizzato è rovinato e non trovo quelli originali per ricrearlo.") }
         }
@@ -319,12 +361,14 @@ extension Motore {
         guard await h12 == Self.improntaIOS12 else { throw Guasto(msg: "\(Self.nomeIOS12) è rovinato o diverso da quello provato.") }
         try Task.checkCancellation()
         try? fm.removeItem(at: ipswPronto)
-        try await script(["ipsw", radice.path, b.modello, u7.path, u12.path, ipswPronto.path, attivazione.path, jbOra], errore: "Non sono riuscito a creare l'IPSW. Il Registro dice dove si è fermato.")
+        try await script(["ipsw", radice.path, b.modello, u7.path, u12.path, ipswPronto.path, attivazione.path, jbOra, versione], errore: "Non sono riuscito a creare l'IPSW. Il Registro dice dove si è fermato.")
         fase = .preparazione("Calcolo l'impronta dell'IPSW")
         let u = ipswPronto
         guard let h = await Task.detached(operation: { Motore.sha256(u) }).value else { throw Guasto(msg: "Non riesco a rileggere l'IPSW appena creato.") }
         try h.write(to: ipswImpronta, atomically: true, encoding: .utf8)
         try? jbOra.write(to: ipswJB, atomically: true, encoding: .utf8)
+        try? versione.write(to: ipswVer, atomically: true, encoding: .utf8)
+        try? Motore.improntaStrumenti(radice).write(to: ipswTool, atomically: true, encoding: .utf8)
     }
 
     // MARK: Ripristino (cancella l'iPhone)
@@ -361,7 +405,7 @@ extension Motore {
 
         let stato = StatoRestore()
         let guardia = Task { @MainActor in
-            while !Task.isCancelled { try? await Task.sleep(for: .seconds(5)); let m = Int(-stato.ultimo.timeIntervalSinceNow / 60); if m != fermoDaMinuti { fermoDaMinuti = m } }
+            while !Task.isCancelled { try? await Task.sleep(nanoseconds: 5_000_000_000); let m = Int(-stato.ultimo.timeIntervalSinceNow / 60); if m != fermoDaMinuti { fermoDaMinuti = m } }
         }
         defer { guardia.cancel(); fermoDaMinuti = 0 }
         scrivi("idevicerestore -i \(b.ecidHex) -e -y \(ipswPronto.lastPathComponent)")
@@ -401,7 +445,7 @@ extension Motore {
     // MARK: Demo
 
     private func preparazioneDemo() async throws {
-        for p in ["Chiedo ad Apple la firma di iOS 12.5.8", "Preparo i file di avvio di iOS 7.0", "Creo l'IPSW personalizzato"] {
+        for p in ["Chiedo ad Apple la firma di iOS 12.5.8", "Preparo i file di avvio di iOS 7.0.6", "Creo l'IPSW personalizzato"] {
             fase = .preparazione(p); scrivi("DEMO: " + p); try await aspetta(1.5)
         }
     }

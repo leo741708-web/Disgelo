@@ -2,7 +2,7 @@
 
 [Italiano](LEGGIMI.md)
 
-A Mac app that takes the **iPhone 5s** (GSM and Global) back to **iOS 7.0**, with a working passcode and Touch ID, an optional Cydia jailbreak, and starts it up after every restart.
+A Mac app that takes the **iPhone 5s** (GSM and Global) back to **iOS 7.0.6**, with a working passcode and Touch ID, an optional Cydia jailbreak, and starts it up after every restart.
 
 Free and unofficial. Not affiliated with Apple. Use it at your own risk.
 
@@ -23,7 +23,7 @@ Italian if your Mac is in Italian, otherwise English. To change it for Disgelo o
 
 - iPhone 5s Global, `iPhone6,2`: A1457, A1518, A1528 or A1530.
 - iPhone 5s GSM, `iPhone6,1`: A1453 or A1533 — **supported, but not yet tested on a real device** (the Global one is).
-- A Mac with macOS 14 or later — Apple silicon or Intel. On Apple silicon it also needs Rosetta (the app helps you install it).
+- A Mac with macOS 11 Big Sur or later — Apple silicon or Intel. On Apple silicon it also needs Rosetta (the app helps you install it).
 - A USB cable, internet and about 21 GB of free space.
 - The iPhone **activated and jailbroken**, just once, to copy its activation data.
 
@@ -36,7 +36,7 @@ Italian if your Mac is in Italian, otherwise English. To change it for Disgelo o
 5. Press **Prepare**: a few minutes, and the iPhone isn't touched.
 6. If you want Cydia too, leave **Install the jailbreak (Cydia)** checked.
 7. Confirm the erase and follow the DFU guide. The restore takes about 10 minutes.
-8. Press **Start iOS 7.0**.
+8. Press **Start iOS 7.0.6**.
 
 ## If something goes wrong
 
